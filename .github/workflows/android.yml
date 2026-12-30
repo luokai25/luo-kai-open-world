@@ -1,4 +1,4 @@
-name: Godot 4.6 Android Release
+name: Godot 4.6.3 Android Release
 
 concurrency:
   group: android-release
@@ -37,17 +37,17 @@ jobs:
           sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
           sudo apt-get update
           sudo apt-get install -y build-essential scons python3-pil python3-numpy
-      - name: Install Godot 4.6 and export templates
+      - name: Install Godot 4.6.3 and export templates
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.6.stable" /tmp/godot
-          curl -L --fail -o /tmp/godot/linux.zip https://github.com/godotengine/godot/releases/download/4.6-stable/Godot_v4.6-stable_linux.x86_64.zip
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.6.3.stable" /tmp/godot
+          curl -L --fail -o /tmp/godot/linux.zip https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip
           unzip -q /tmp/godot/linux.zip -d /tmp/godot
-          sudo install -m 0755 /tmp/godot/Godot_v4.6-stable_linux.x86_64 /usr/local/bin/godot
-          curl -L --fail -o /tmp/godot/templates.tpz https://github.com/godotengine/godot/releases/download/4.6-stable/Godot_v4.6-stable_export_templates.tpz
+          sudo install -m 0755 /tmp/godot/Godot_v4.6.3-stable_linux.x86_64 /usr/local/bin/godot
+          curl -L --fail -o /tmp/godot/templates.tpz https://github.com/godotengine/godot/releases/download/4.6.3-stable/Godot_v4.6.3-stable_export_templates.tpz
           unzip -q /tmp/godot/templates.tpz -d /tmp/godot/templates
-          cp /tmp/godot/templates/templates/* "$HOME/.local/share/godot/export_templates/4.6.stable/"
+          cp /tmp/godot/templates/templates/* "$HOME/.local/share/godot/export_templates/4.6.3.stable/"
       - name: Stage upstream Terrain3D and Voxel Tools Android packages
         shell: bash
         run: |
