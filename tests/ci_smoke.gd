@@ -11,11 +11,12 @@ func run_tests() -> void:
 	if packed==null: quit(1); return
 	var main=packed.instantiate(); root.add_child(main)
 	await process_frame; await process_frame; await process_frame
-	var player=main.get_node_or_null("Player"); var world=main.get_node_or_null("LivingWorld"); var npc=main.get_node_or_null("ElderShen"); var enemy=main.get_node_or_null("ForestSpirit")
+	var player=main.get_node_or_null("Player"); var world=main.get_node_or_null("LivingWorld"); var npc=main.get_node_or_null("ElderShen"); var enemy=main.get_node_or_null("ForestSpirit"); var state=main.get_node_or_null("WorldState")
 	check(player!=null,"player instantiated")
 	check(world!=null,"procedural world instantiated")
 	check(npc!=null,"NPC instantiated")
 	check(enemy!=null,"enemy instantiated")
+	check(state!=null and state.get_status_text()!="","living world clock and weather state")
 	var psk=player.find_child("Skeleton3D",true,false) if player else null
 	var nsk=npc.find_child("Skeleton3D",true,false) if npc else null
 	check(psk!=null and psk.get_bone_count()==14,"male fighter has 14-bone skin")

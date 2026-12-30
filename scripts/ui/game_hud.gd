@@ -1,6 +1,7 @@
 extends CanvasLayer
 var player: Node
 var npc: Node
+var world_state: Node
 var stats: Label
 var message: Label
 var dialogue_panel: PanelContainer
@@ -18,7 +19,7 @@ func _ready() -> void:
 	var hint=Label.new(); hint.text="WASD move • J strike • K dodge • E interact • C cultivate"; hint.position=Vector2(20,-34); hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); root.add_child(hint)
 func bind(p: Node,n: Node) -> void: player=p; npc=n
 func _process(delta: float) -> void:
-	if player: stats.text="HP  %d / 100     QI  %d     BODY  %d" % [player.hp,player.qi,player.body_power]
+	if player: stats.text="HP  %d / 100     QI  %d     BODY  %d\n%s" % [player.hp,player.qi,player.body_power,world_state.get_status_text() if world_state else "Spirit Forest"]
 	message_timer=maxf(0,message_timer-delta); if message_timer==0: message.text=""
 func _add_button(root: Control,text: String,pos: Vector2,cb: Callable) -> void:
 	var b=Button.new(); b.text=text; b.size=Vector2(100,48); b.anchor_left=1; b.anchor_right=1; b.anchor_top=1; b.anchor_bottom=1; b.position=pos; b.pressed.connect(cb); root.add_child(b)

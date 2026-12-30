@@ -4,7 +4,8 @@ A mobile-first third-person cultivation RPG. This branch is the Godot 4.6 rebuil
 
 ## Playable vertical slice
 - Procedural Spirit Forest terrain with displaced hills, physical ground collision, a river corridor, a broken timber bridge, shrine stones, and a small medieval timber-and-stone settlement.
-- Procedural PBR environment, fog, directional shadows, animated river shader, and instanced forest foliage for mobile rendering.
+- Procedural PBR environment, grass/rock/moss/snow terrain layers, fog, directional shadows, animated river shader, and instanced forest foliage for mobile rendering.
+- A living world clock, seasonal weather rolls, day/night lighting, fog response, spiritual pressure, settlement activity and local threat.
 - Two original skinned GLB fighter characters based on the supplied male/female front-side-back turnaround: navy layered robes, gold trim, armor details, boots, tied hair, facial features, 14-bone skeletons, embedded fabric texture, and skin weights.
 - Third-person player movement, keyboard and touch D-pad, touch camera drag, dodge, sword strike, qi gathering, enemy health/attacks, NPC proximity interaction, and a starter request/reward loop.
 - Android ARM64 release export through GitHub Actions.

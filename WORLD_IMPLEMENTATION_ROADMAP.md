@@ -1,7 +1,7 @@
 # World Implementation Roadmap
 
 ## Current playable region: Spirit Forest
-The playable slice includes a displaced 160-metre terrain grid with collision, a forested valley, a shallow Spirit River corridor, the broken timber Spirit Bridge, a small timber-framed village, a well, and a moss shrine ring. Procedural houses include wall masses, timber framing, window openings, sills/ledges, doors, pitched roof planes and ridge beams. The river has a time-driven water shader. Forest trunks and layered crowns are MultiMesh-instanced.
+The playable slice includes a displaced 160-metre terrain grid with collision, a forested valley, a shallow Spirit River corridor, the broken timber Spirit Bridge, a small timber-framed village, a well, and a moss shrine ring. Procedural houses include wall masses, timber framing, window openings, sills/ledges, doors, pitched roof planes and ridge beams. The river has a time-driven water shader. Forest trunks and layered crowns are MultiMesh-instanced. The terrain material blends grass, rock, moss and altitude-driven snow procedurally. A world clock advances day and season; weather rolls influence fog, lighting, settlement activity, threat and spiritual pressure.
 
 ## Five-zone world progression
 1. **Spirit Forest** — village edge, Spirit River, Broken Spirit Bridge, Moss Shrine, herb slopes and old roots.

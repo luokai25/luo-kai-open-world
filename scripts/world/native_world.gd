@@ -33,7 +33,7 @@ func _build_terrain() -> void:
 			var a = z * (RES + 1) + x; var b = a + 1; var c = a + RES + 1; var d = c + 1
 			indices.append_array(PackedInt32Array([a,c,b,b,c,d]))
 	var arrays = []; arrays.resize(Mesh.ARRAY_MAX); arrays[Mesh.ARRAY_VERTEX] = vertices; arrays[Mesh.ARRAY_TEX_UV] = uvs; arrays[Mesh.ARRAY_INDEX] = indices
-	var raw_mesh = ArrayMesh.new(); raw_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays); var st = SurfaceTool.new(); st.create_from(raw_mesh, 0); st.generate_normals(); var mesh = st.commit(); mesh.surface_set_material(0, _mat(Color(0.20,0.29,0.18),0.96))
+	var raw_mesh = ArrayMesh.new(); raw_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays); var st = SurfaceTool.new(); st.create_from(raw_mesh, 0); st.generate_normals(); var mesh = st.commit(); var terrain_mat=ShaderMaterial.new(); terrain_mat.shader=load("res://shaders/terrain_layers.gdshader"); mesh.surface_set_material(0,terrain_mat)
 	var mi = MeshInstance3D.new(); mi.mesh = mesh; add_child(mi)
 	ground_body = StaticBody3D.new(); add_child(ground_body)
 	var shape = ConcavePolygonShape3D.new(); shape.set_faces(mesh.get_faces()); var col = CollisionShape3D.new(); col.shape = shape; ground_body.add_child(col)

@@ -5,6 +5,7 @@ var player
 var hud
 var npc
 var enemy
+var world_state
 
 func _ready() -> void:
 	_build_environment()
@@ -37,6 +38,7 @@ func _ready() -> void:
 	hud = preload("res://scripts/ui/game_hud.gd").new()
 	add_child(hud)
 	hud.bind(player, npc)
+	hud.world_state = world_state
 	player.hud = hud
 	player.npc = npc
 	player.enemy = enemy
@@ -61,3 +63,7 @@ func _build_environment() -> void:
 	sun.light_energy = 1.25
 	sun.shadow_enabled = true
 	add_child(sun)
+	world_state = preload("res://scripts/world/living_world_state.gd").new()
+	world_state.name = "WorldState"
+	add_child(world_state)
+	world_state.bind(sun,e)
