@@ -20,7 +20,8 @@ func _physics_process(delta: float) -> void:
 	if target:
 		if repath_timer<=0:
 			navigation_agent.target_position=target.global_position; repath_timer=.35
-		var next=navigation_agent.get_next_path_position()
+		var next=target.global_position
+		if navigation_agent.get_navigation_map().is_valid() and not navigation_agent.is_navigation_finished(): next=navigation_agent.get_next_path_position()
 		var direction=next-global_position; direction.y=0
 		if direction.length()>.35:
 			direction=direction.normalized(); velocity.x=direction.x*speed+knockback_velocity.x; velocity.z=direction.z*speed+knockback_velocity.z
