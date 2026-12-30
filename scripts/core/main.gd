@@ -21,11 +21,18 @@ func _ready() -> void:
 	pivot.name = "CameraPivot"
 	pivot.position.y = 1.55
 	player.add_child(pivot)
+	var camera_arm = SpringArm3D.new()
+	camera_arm.name = "CameraSpringArm"
+	camera_arm.spring_length = 6.8
+	camera_arm.margin = 0.28
+	camera_arm.collision_mask = 1
+	camera_arm.position.y = 0.42
+	camera_arm.rotation.y = PI
+	pivot.add_child(camera_arm)
 	var cam = Camera3D.new()
 	cam.name = "Camera3D"
-	cam.position = Vector3(0, 1.55, 6.8)
-	cam.rotation_degrees = Vector3(-13, 0, 0)
-	pivot.add_child(cam)
+	cam.rotation_degrees = Vector3(-13, 180, 0)
+	camera_arm.add_child(cam)
 	cam.current = true
 	player.camera = cam
 	world.set_player_camera(cam, player)

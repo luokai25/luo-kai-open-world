@@ -27,18 +27,6 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag and event.index == finger_id:
 		_update_knob(event.position)
 		accept_event()
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed and finger_id == -1:
-			finger_id = -2
-			active = true
-			_update_knob(event.position)
-			accept_event()
-		elif not event.pressed and finger_id == -2:
-			_reset_stick()
-			accept_event()
-	elif event is InputEventMouseMotion and finger_id == -2:
-		_update_knob(event.position)
-		accept_event()
 
 
 func _update_knob(point: Vector2) -> void:

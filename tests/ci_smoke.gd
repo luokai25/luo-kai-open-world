@@ -51,6 +51,13 @@ func run_tests() -> void:
 		not project_settings.contains("[input]"),
 		"Android touch controls are not dependent on keyboard mappings"
 	)
+	var player_source = FileAccess.get_file_as_string("res://scripts/player/player_controller.gd")
+	check(
+		not player_source.contains("Input.is_action") and not player_source.contains("InputMap"),
+		"player movement and actions use native touch state only"
+	)
+	var camera_arm = main.get_node_or_null("Player/CameraPivot/CameraSpringArm")
+	check(camera_arm is SpringArm3D, "third-person camera uses a collision-aware spring arm")
 	if world:
 		check(
 			absf(world.river_center_x(-45.0) - world.river_center_x(45.0)) > 0.5,

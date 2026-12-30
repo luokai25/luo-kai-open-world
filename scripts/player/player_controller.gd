@@ -40,20 +40,6 @@ var last_move_direction := Vector3(0.0, 0.0, -1.0)
 
 func _ready() -> void:
 	add_to_group("player")
-	for action in [
-		"move_forward",
-		"move_back",
-		"move_left",
-		"move_right",
-		"attack",
-		"dodge",
-		"jump",
-		"sprint",
-		"interact",
-		"cultivate"
-	]:
-		if not InputMap.has_action(action):
-			InputMap.add_action(action)
 	floor_snap_length = 0.42
 	floor_constant_speed = true
 	floor_block_on_wall = true
@@ -92,22 +78,11 @@ func _load_rigged(path: String) -> Node3D:
 func _physics_process(delta: float) -> void:
 	attack_cd = maxf(0, attack_cd - delta)
 	dodge_cd = maxf(0, dodge_cd - delta)
-	if Input.is_action_just_pressed("attack"):
-		begin_attack_charge()
 	if charge_active:
 		charge_frames += 1
 		if charge_frames >= FULL_CHARGE_FRAMES:
 			release_attack(true)
-	if Input.is_action_just_released("attack"):
-		release_attack()
-	var input = (
-		Vector2(
-			Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
-			Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
-		)
-		+ move_touch
-	)
-	input = input.limit_length(1.0)
+	var input = move_touch.limit_length(1.0)
 	var basis = camera.global_basis if camera else global_basis
 	var forward = -basis.z
 	forward.y = 0
@@ -116,7 +91,7 @@ func _physics_process(delta: float) -> void:
 	right.y = 0
 	right = right.normalized()
 	var dir = (right * input.x + forward * input.y).normalized()
-	var speed = sprint_speed if (Input.is_action_pressed("sprint") or sprint_touch) else walk_speed
+	var speed = sprint_speed if sprint_touch else walk_speed
 	if dir.length_squared() > 0.01:
 		last_move_direction = dir
 	var target_velocity = dir * speed
@@ -137,7 +112,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		coyote_timer = maxf(0.0, coyote_timer - delta)
 		velocity.y -= gravity * delta
-	if Input.is_action_just_pressed("jump") or jump_touch_requested:
+	if jump_touch_requested:
 		jump_buffer = jump_buffer_time
 		jump_touch_requested = false
 	else:
@@ -152,14 +127,6 @@ func _physics_process(delta: float) -> void:
 		)
 	if rig_motion:
 		rig_motion.set_motion(Vector2(velocity.x, velocity.z).length() / sprint_speed)
-	if Input.is_action_just_pressed("dodge"):
-		dodge(dir)
-	if Input.is_action_just_pressed("interact") and npc:
-		npc.interact(self)
-	if Input.is_action_just_pressed("cultivate"):
-		qi += 10
-		if hud:
-			hud.toast("Qi gathered +10")
 	move_and_slide()
 
 
@@ -337,12 +304,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag and camera:
 		if event.position.x < viewport_width * 0.42:
 			return
-		_orbit_camera(event.relative)
-	elif (
-		event is InputEventMouseMotion
-		and camera
-		and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-	):
 		_orbit_camera(event.relative)
 
 
