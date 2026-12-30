@@ -152,7 +152,10 @@ func _build_breakables() -> void:
 		add_child(prop)
 
 func _box(parent: Node3D, pos: Vector3, size: Vector3, color: Color, rot := 0.0) -> MeshInstance3D:
-	var m = MeshInstance3D.new(); var b = BoxMesh.new(); b.size = size; m.mesh = b; m.position = pos; m.rotation.y = rot; m.material_override = _mat(color); parent.add_child(m); return m
+	var m = MeshInstance3D.new(); var b = BoxMesh.new(); b.size = size; m.mesh = b; m.position = pos; m.rotation.y = rot; m.material_override = _mat(color); parent.add_child(m)
+	var body=StaticBody3D.new(); body.position=pos; body.rotation.y=rot; body.add_to_group("world_static_geometry")
+	var collision=CollisionShape3D.new(); var shape=BoxShape3D.new(); shape.size=size; collision.shape=shape; body.add_child(collision); parent.add_child(body)
+	return m
 
 func _build_house(pos: Vector3, scale := 1.0) -> void:
 	var h = Node3D.new(); h.position = pos; add_child(h)
@@ -178,6 +181,8 @@ func _build_village() -> void:
 	# village square, well, fence, road markers
 	_box(self,Vector3(-12,height_at(-12,-4)+.08,-4),Vector3(12,.12,9),Color(.30,.25,.19))
 	var well = CSGCylinder3D.new(); well.radius=1.0; well.height=1.0; well.position=Vector3(-12,height_at(-12,-4)+.6,-4); well.material=_mat(Color(.30,.32,.31)); add_child(well)
+	var well_body=StaticBody3D.new(); well_body.position=well.position; add_child(well_body)
+	var well_col=CollisionShape3D.new(); var well_shape=CylinderShape3D.new(); well_shape.radius=1.0; well_shape.height=1.0; well_col.shape=well_shape; well_body.add_child(well_col)
 	for i in range(8):
 		var a = float(i)*TAU/8.0; _box(self,Vector3(-12+cos(a)*3.5,height_at(-12+cos(a)*3.5,-4+sin(a)*3.5)+.6,-4+sin(a)*3.5),Vector3(.16,1.2,.16),Color(.20,.13,.08),-a)
 
@@ -234,6 +239,10 @@ func _build_foliage() -> void:
 				var card_basis=Basis(Vector3.RIGHT,PI*.5).rotated(Vector3.UP,card_angle)
 				needles.set_instance_transform(needle_index,Transform3D(card_basis.scaled(Vector3(size,size,1)),card_pos)); needle_index+=1
 	var ti=MultiMeshInstance3D.new(); ti.multimesh=trunks; ti.material_override=trunk_mat; add_child(ti)
+	for i in range(0,150,3):
+		var xform=trunks.get_instance_transform(i)
+		var tree_body=StaticBody3D.new(); tree_body.position=xform.origin-Vector3(0,.0,0); tree_body.add_to_group("world_static_geometry"); add_child(tree_body)
+		var tree_collision=CollisionShape3D.new(); var tree_shape=CylinderShape3D.new(); tree_shape.radius=.25; tree_shape.height=2.5*xform.basis.get_scale().y; tree_collision.shape=tree_shape; tree_collision.position.y=1.25*xform.basis.get_scale().y; tree_body.add_child(tree_collision)
 	var bi=MultiMeshInstance3D.new(); bi.multimesh=branches; bi.material_override=branch_mat; add_child(bi)
 	var ni=MultiMeshInstance3D.new(); ni.multimesh=needles; ni.material_override=needle_mat; add_child(ni)
 
