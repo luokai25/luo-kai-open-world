@@ -1,6 +1,6 @@
 extends RefCounted
 ## Deterministic 400-entry procedural action catalogue.
-## Eight biomechanical variants are generated for each authored movement family.
+## Two deterministic parameter variants are generated for each authored movement family.
 ## External CMU mocap clips can be layered over these fallbacks as they are retargeted.
 const VARIANTS_PER_FAMILY := 2
 const FAMILIES := [
