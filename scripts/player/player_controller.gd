@@ -77,26 +77,31 @@ func _effect_parent() -> Node:
 	return parent if parent else get_tree().root
 
 func _spawn_effekseer(effect_path: String, at_position: Vector3, tint: Color) -> void:
-	# Use the official EffekseerSystem GDExtension singleton without a compile-time
-	# global dependency, so headless script validation also works without addons.
-	if not Engine.has_singleton("EffekseerSystem"):
+	# EffekseerForGodot4 exposes an EffekseerEmitter3D node, not a global
+	# spawn_effect_3d singleton method. Use the documented emitter lifecycle.
+	if not ClassDB.class_exists("EffekseerEmitter3D"):
 		return
-	var system = Engine.get_singleton("EffekseerSystem")
-	if system == null or not system.has_method("spawn_effect_3d"):
+	if not ResourceLoader.exists(effect_path):
 		return
-	var effect = ClassDB.instantiate("EffekseerEffect")
+	var effect = load(effect_path)
 	if effect == null:
 		return
-	effect.call("load", effect_path)
-	var emitter = system.call("spawn_effect_3d", effect, _effect_parent(), Transform3D(Basis.IDENTITY, at_position))
-	if emitter:
-		emitter.set("color", tint)
+	var emitter = ClassDB.instantiate("EffekseerEmitter3D") as Node3D
+	if emitter == null:
+		return
+	emitter.set("effect", effect)
+	emitter.set("autoplay", false)
+	emitter.set("autofree", true)
+	emitter.set("color", tint)
+	_effect_parent().add_child(emitter)
+	emitter.global_position = at_position
+	emitter.call("play")
 
 func begin_attack_charge() -> void:
 	if attack_cd>0 or charge_active: return
 	charge_active=true; charge_frames=0
 	if hud: hud.toast("Power charge • hold for 40 frames")
-	_spawn_effekseer("res://assets/effects/effekseer/ef_wind03.efkefc",global_position+Vector3(0,.2,0),Color(.38,.75,1.0))
+	_spawn_effekseer("res://assets/effects/effekseer/ef_parts_hit01.efkefc",global_position+Vector3(0,.2,0),Color(.38,.75,1.0))
 
 func release_attack(force_charged := false) -> void:
 	if not charge_active: return
@@ -124,15 +129,15 @@ func _perform_attack(charged: bool, held_frames: int) -> void:
 		hit=true
 		if charged: _spawn_shockwave(enemy.global_position)
 		_spawn_effekseer("res://assets/effects/effekseer/ef_parts_hit01.efkefc",enemy.global_position+Vector3(0,1,0),Color(.55,.88,1.0))
-		_spawn_effekseer("res://assets/effects/effekseer/Simple_Ribbon_Sword.efkefc",global_position+(-global_basis.z*1.2)+Vector3(0,1.1,0),Color(.62,.82,1.0))
+		_spawn_effekseer("res://assets/effects/effekseer/ef_parts_hit01.efkefc",global_position+(-global_basis.z*1.2)+Vector3(0,1.1,0),Color(.62,.82,1.0))
 		if hud: hud.toast(("POWER STRIKE • %d damage • Qi +8" % damage) if charged else "Strike landed • Qi +5")
 	else:
 		if hud: hud.toast("Charged strike missed" if charged else "Blade strike")
 	if charged and hit: _run_hit_stop()
-	if charged: _apply_shockwave_physics()
+	if charged and hit: _apply_shockwave_physics()
 
 func _spawn_shockwave(at_position: Vector3) -> void:
-	_spawn_effekseer("res://assets/effects/effekseer/ef_wind03.efkefc",at_position,Color(.35,.78,1.0))
+	_spawn_effekseer("res://assets/effects/effekseer/ef_parts_hit01.efkefc",at_position,Color(.35,.78,1.0))
 	var ring=Node3D.new(); ring.set_script(preload("res://scripts/combat/shockwave_visual.gd"))
 	_effect_parent().add_child(ring); ring.global_position=at_position+Vector3(0,.15,0)
 
