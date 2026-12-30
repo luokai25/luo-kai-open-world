@@ -24,6 +24,8 @@ var dodge_cd := 0.0
 var inventory: Array[String] = ["Worn Sword", "Qi Stone"]
 var rig_motion: Node
 var move_touch := Vector2.ZERO
+var sprint_touch := false
+var jump_touch_requested := false
 var charge_active := false
 var charge_frames := 0
 var last_charge_frames := 0
@@ -33,22 +35,11 @@ var previous_time_scale := 1.0
 var jump_buffer := 0.0
 var coyote_timer := 0.0
 var dodge_burst_time := 0.0
-var last_move_direction := Vector3.FORWARD
+var last_move_direction := Vector3(0.0, 0.0, -1.0)
 
 
 func _ready() -> void:
 	add_to_group("player")
-	floor_snap_length = 0.32
-	floor_max_angle = deg_to_rad(48.0)
-	safe_margin = 0.035
-	max_slides = 6
-	var col = CollisionShape3D.new()
-	var capsule = CapsuleShape3D.new()
-	capsule.radius = .38
-	capsule.height = 1.8
-	col.shape = capsule
-	col.position.y = .9
-	add_child(col)
 	for action in [
 		"move_forward",
 		"move_back",
@@ -63,30 +54,29 @@ func _ready() -> void:
 	]:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
+	floor_snap_length = 0.42
+	floor_constant_speed = true
+	floor_block_on_wall = true
+	floor_max_angle = deg_to_rad(48.0)
+	safe_margin = 0.035
+	max_slides = 6
+	var col = CollisionShape3D.new()
+	var capsule = CapsuleShape3D.new()
+	capsule.radius = .38
+	capsule.height = 1.8
+	col.shape = capsule
+	col.position.y = .9
+	add_child(col)
 	var model = _load_rigged("res://assets/characters/male_fighter.glb")
 	if model:
 		model.name = "MaleFighterRig"
 		model.rotation.y = PI
 		add_child(model)
-		var sk = model.find_child("Skeleton3D", true, false) as Skeleton3D
+		var skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
 		rig_motion = preload("res://scripts/characters/rig_motion.gd").new()
 		add_child(rig_motion)
-		rig_motion.bind(sk, false)
-		_attach_sword(sk)
-	_bind_key("move_forward", KEY_W)
-	_bind_key("move_forward", KEY_UP)
-	_bind_key("move_back", KEY_S)
-	_bind_key("move_back", KEY_DOWN)
-	_bind_key("move_left", KEY_A)
-	_bind_key("move_left", KEY_LEFT)
-	_bind_key("move_right", KEY_D)
-	_bind_key("move_right", KEY_RIGHT)
-	_bind_key("attack", KEY_J)
-	_bind_key("dodge", KEY_K)
-	_bind_key("jump", KEY_SPACE)
-	_bind_key("sprint", KEY_SHIFT)
-	_bind_key("interact", KEY_E)
-	_bind_key("cultivate", KEY_C)
+		rig_motion.bind(skeleton, false)
+		_attach_sword(skeleton)
 
 
 func _load_rigged(path: String) -> Node3D:
@@ -97,12 +87,6 @@ func _load_rigged(path: String) -> Node3D:
 		push_error("Unable to load rigged character: " + path)
 		return Node3D.new()
 	return doc.generate_scene(state)
-
-
-func _bind_key(action: String, code: int) -> void:
-	var ev = InputEventKey.new()
-	ev.physical_keycode = code
-	InputMap.action_add_event(action, ev)
 
 
 func _physics_process(delta: float) -> void:
@@ -119,7 +103,7 @@ func _physics_process(delta: float) -> void:
 	var input = (
 		Vector2(
 			Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
-			Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
+			Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
 		)
 		+ move_touch
 	)
@@ -132,7 +116,7 @@ func _physics_process(delta: float) -> void:
 	right.y = 0
 	right = right.normalized()
 	var dir = (right * input.x + forward * input.y).normalized()
-	var speed = sprint_speed if Input.is_action_pressed("sprint") else walk_speed
+	var speed = sprint_speed if (Input.is_action_pressed("sprint") or sprint_touch) else walk_speed
 	if dir.length_squared() > 0.01:
 		last_move_direction = dir
 	var target_velocity = dir * speed
@@ -148,11 +132,14 @@ func _physics_process(delta: float) -> void:
 		velocity.z = horizontal.z
 	if is_on_floor():
 		coyote_timer = coyote_time
+		if velocity.y < 0.0:
+			velocity.y = 0.0
 	else:
 		coyote_timer = maxf(0.0, coyote_timer - delta)
 		velocity.y -= gravity * delta
-	if Input.is_action_just_pressed("jump"):
+	if Input.is_action_just_pressed("jump") or jump_touch_requested:
 		jump_buffer = jump_buffer_time
+		jump_touch_requested = false
 	else:
 		jump_buffer = maxf(0.0, jump_buffer - delta)
 	if jump_buffer > 0.0 and coyote_timer > 0.0:
@@ -322,6 +309,10 @@ func _run_hit_stop() -> void:
 	hit_stop_active = false
 
 
+func request_jump() -> void:
+	jump_touch_requested = true
+
+
 func dodge(dir: Vector3) -> void:
 	if dodge_cd > 0.0:
 		return
@@ -342,14 +333,24 @@ func take_damage(amount: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var viewport_width = get_viewport().get_visible_rect().size.x
 	if event is InputEventScreenDrag and camera:
-		# The left side is reserved for the movement stick; the right side orbits.
-		if event.position.x < get_viewport().get_visible_rect().size.x * 0.42:
+		if event.position.x < viewport_width * 0.42:
 			return
-		var pivot = camera.get_parent()
-		if pivot is Node3D:
-			pivot.rotate_y(-event.relative.x * 0.0045)
-			pivot.rotation.x = clampf(pivot.rotation.x - event.relative.y * 0.0035, -0.62, 0.22)
+		_orbit_camera(event.relative)
+	elif (
+		event is InputEventMouseMotion
+		and camera
+		and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	):
+		_orbit_camera(event.relative)
+
+
+func _orbit_camera(relative: Vector2) -> void:
+	var pivot = camera.get_parent() if camera else null
+	if pivot is Node3D:
+		pivot.rotate_y(-relative.x * 0.0045)
+		pivot.rotation.x = clampf(pivot.rotation.x - relative.y * 0.0035, -0.62, 0.22)
 
 
 func _attach_sword(sk: Skeleton3D) -> void:

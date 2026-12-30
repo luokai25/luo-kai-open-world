@@ -45,7 +45,62 @@ func run_tests() -> void:
 	var enemy = main.get_node_or_null("ForestSpirit")
 	var state = main.get_node_or_null("WorldState")
 	check(player != null, "player instantiated")
-	check(world != null, "procedural world instantiated")
+	check(world != null, "authored Spirit Valley world instantiated")
+	var project_settings = FileAccess.get_file_as_string("res://project.godot")
+	check(
+		not project_settings.contains("[input]"),
+		"Android touch controls are not dependent on keyboard mappings"
+	)
+	if world:
+		check(
+			absf(world.river_center_x(-45.0) - world.river_center_x(45.0)) > 0.5,
+			"world river follows a natural meandering course"
+		)
+		check(
+			world.get_region_name(Vector3(-12, 0, -4)) == "Old Hearth Village",
+			"authored world regions resolve by location"
+		)
+	var hud = main.get_node_or_null("GameHUD")
+	check(hud != null, "mobile game HUD instantiated")
+	if hud:
+		check(
+			hud.get_node_or_null("TouchRoot/MovementJoystick") != null,
+			"mobile analog movement joystick exists"
+		)
+		check(
+			hud.find_child("ATTACK", true, false) != null,
+			"mobile hold-to-charge attack control exists"
+		)
+		check(hud.find_child("JUMP", true, false) != null, "mobile jump control exists")
+		check(hud.find_child("DODGE", true, false) != null, "mobile dodge control exists")
+		check(hud.find_child("SPRINT", true, false) != null, "mobile hold-to-sprint control exists")
+		var joystick = hud.find_child("MovementJoystick", true, false)
+		var attack_button = hud.find_child("ATTACK", true, false)
+		if joystick and attack_button and player:
+			var move_touch = InputEventScreenTouch.new()
+			move_touch.index = 3
+			move_touch.pressed = true
+			move_touch.position = joystick.size * 0.5 + Vector2(0.0, -58.0)
+			joystick.call("_gui_input", move_touch)
+			var attack_touch = InputEventScreenTouch.new()
+			attack_touch.index = 4
+			attack_touch.pressed = true
+			attack_touch.position = attack_button.size * 0.5
+			attack_button.call("_gui_input", attack_touch)
+			check(
+				player.move_touch.y > 0.7, "upward screen touch maps to forward joystick movement"
+			)
+			check(
+				player.charge_active, "second finger can hold attack while joystick remains active"
+			)
+			attack_touch.pressed = false
+			attack_button.call("_gui_input", attack_touch)
+			move_touch.pressed = false
+			joystick.call("_gui_input", move_touch)
+			check(
+				player.move_touch == Vector2.ZERO and not player.charge_active,
+				"multi-touch release clears movement and attack states"
+			)
 	var require_native = OS.get_environment("LUO_REQUIRE_NATIVE_EXTENSIONS") == "1"
 	if require_native or ClassDB.class_exists("Terrain3D"):
 		check(world != null and world.has_native_terrain, "Terrain3D native terrain is active")
@@ -80,6 +135,11 @@ func run_tests() -> void:
 			player.jump_buffer_time > 0.0 and player.coyote_time > 0.0,
 			"jump buffer and coyote-time assists are enabled"
 		)
+		player.velocity = Vector3.ZERO
+		player.move_touch = Vector2(0.0, 1.0)
+		await physics_frame
+		check(player.velocity.z < 0.0, "mobile joystick forward input moves player forward")
+		player.move_touch = Vector2.ZERO
 		player.velocity = Vector3.ZERO
 		player.dodge(Vector3.FORWARD)
 		check(

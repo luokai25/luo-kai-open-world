@@ -7,6 +7,7 @@ var npc
 var enemy
 var world_state
 
+
 func _ready() -> void:
 	_build_environment()
 	world = preload("res://scripts/world/native_world.gd").new()
@@ -27,7 +28,7 @@ func _ready() -> void:
 	pivot.add_child(cam)
 	cam.current = true
 	player.camera = cam
-	world.set_player_camera(cam,player)
+	world.set_player_camera(cam, player)
 	npc = preload("res://scripts/npcs/living_npc.gd").new()
 	npc.name = "ElderShen"
 	npc.position = Vector3(-5, world.height_at(-5, -7), -7)
@@ -37,28 +38,32 @@ func _ready() -> void:
 	enemy.position = Vector3(6, world.height_at(6, -12), -12)
 	add_child(enemy)
 	hud = preload("res://scripts/ui/game_hud.gd").new()
+	hud.name = "GameHUD"
 	add_child(hud)
 	hud.bind(player, npc)
 	hud.world_state = world_state
+	hud.world = world
 	_build_recast_navigation()
 	player.hud = hud
 	player.npc = npc
 	player.enemy = enemy
 
+
 func _build_recast_navigation() -> void:
-	var region=NavigationRegion3D.new()
-	region.name="RecastNavigationRegion"
-	var nav=NavigationMesh.new()
-	nav.agent_radius=.42
-	nav.agent_height=1.85
-	nav.agent_max_slope=42.0
-	nav.cell_size=.3
-	nav.cell_height=.25
-	nav.geometry_parsed_geometry_type=NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
-	region.navigation_mesh=nav
+	var region = NavigationRegion3D.new()
+	region.name = "RecastNavigationRegion"
+	var nav = NavigationMesh.new()
+	nav.agent_radius = .42
+	nav.agent_height = 1.85
+	nav.agent_max_slope = 42.0
+	nav.cell_size = .3
+	nav.cell_height = .25
+	nav.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	region.navigation_mesh = nav
 	add_child(region)
 	await get_tree().process_frame
 	region.bake_navigation_mesh()
+
 
 func _build_environment() -> void:
 	var env = WorldEnvironment.new()
@@ -83,4 +88,4 @@ func _build_environment() -> void:
 	world_state = preload("res://scripts/world/living_world_state.gd").new()
 	world_state.name = "WorldState"
 	add_child(world_state)
-	world_state.bind(sun,e)
+	world_state.bind(sun, e)
