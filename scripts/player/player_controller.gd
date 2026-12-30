@@ -71,14 +71,14 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 func _effect_parent() -> Node:
-	var scene=_effect_parent()
+	var scene=get_tree().current_scene
 	return scene if scene else get_tree().root
 
 func begin_attack_charge() -> void:
 	if attack_cd>0 or charge_active: return
 	charge_active=true; charge_frames=0
 	if hud: hud.toast("Power charge • hold for 40 frames")
-	EffekseerRuntime.spawn(get_tree().current_scene,"res://assets/effects/effekseer/ef_wind03.efkefc",global_position+Vector3(0,.2,0),Color(.38,.75,1.0))
+	EffekseerRuntime.spawn(_effect_parent(),"res://assets/effects/effekseer/ef_wind03.efkefc",global_position+Vector3(0,.2,0),Color(.38,.75,1.0))
 
 func release_attack(force_charged := false) -> void:
 	if not charge_active: return
@@ -105,8 +105,8 @@ func _perform_attack(charged: bool, held_frames: int) -> void:
 		qi+=8 if charged else 5
 		hit=true
 		if charged: _spawn_shockwave(enemy.global_position)
-		EffekseerRuntime.spawn(get_tree().current_scene,"res://assets/effects/effekseer/ef_parts_hit01.efkefc",enemy.global_position+Vector3(0,1,0),Color(.55,.88,1.0))
-		EffekseerRuntime.spawn(get_tree().current_scene,"res://assets/effects/effekseer/Simple_Ribbon_Sword.efkefc",global_position+(-global_basis.z*1.2)+Vector3(0,1.1,0),Color(.62,.82,1.0))
+		EffekseerRuntime.spawn(_effect_parent(),"res://assets/effects/effekseer/ef_parts_hit01.efkefc",enemy.global_position+Vector3(0,1,0),Color(.55,.88,1.0))
+		EffekseerRuntime.spawn(_effect_parent(),"res://assets/effects/effekseer/Simple_Ribbon_Sword.efkefc",global_position+(-global_basis.z*1.2)+Vector3(0,1.1,0),Color(.62,.82,1.0))
 		if hud: hud.toast(("POWER STRIKE • %d damage • Qi +8" % damage) if charged else "Strike landed • Qi +5")
 	else:
 		if hud: hud.toast("Charged strike missed" if charged else "Blade strike")
@@ -114,9 +114,9 @@ func _perform_attack(charged: bool, held_frames: int) -> void:
 	if charged: _apply_shockwave_physics()
 
 func _spawn_shockwave(at_position: Vector3) -> void:
-	EffekseerRuntime.spawn(get_tree().current_scene,"res://assets/effects/effekseer/ef_wind03.efkefc",at_position,Color(.35,.78,1.0))
+	EffekseerRuntime.spawn(_effect_parent(),"res://assets/effects/effekseer/ef_wind03.efkefc",at_position,Color(.35,.78,1.0))
 	var ring=Node3D.new(); ring.set_script(preload("res://scripts/combat/shockwave_visual.gd"))
-	get_tree().current_scene.add_child(ring); ring.global_position=at_position+Vector3(0,.15,0)
+	_effect_parent().add_child(ring); ring.global_position=at_position+Vector3(0,.15,0)
 
 func _apply_shockwave_physics() -> void:
 	var center=global_position+(-global_basis.z*2.0)+Vector3(0,.8,0)
