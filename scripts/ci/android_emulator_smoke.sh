@@ -24,9 +24,17 @@ adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1
 # emulator's SwiftShader renderer. Do not send gameplay input while Android
 # is still displaying the launcher or an application-not-responding dialog.
 if ! timeout 300 bash -c '
-  until adb logcat -d -s ActivityTaskManager:I | grep -q "Displayed com.luokai.openworld"; do
+  for attempt in $(seq 1 100); do
+    if adb logcat -d -s ActivityTaskManager:I | grep -q "Displayed com.luokai.openworld"; then
+      exit 0
+    fi
+    if adb logcat -d -s AndroidRuntime:E | grep -Fq "Process: com.luokai.openworld"; then
+      echo "Godot Android activity crashed during startup." >&2
+      exit 2
+    fi
     sleep 3
   done
+  exit 1
 '; then
   echo "Game activity was not displayed within 300 seconds; collecting startup diagnostics." >&2
   adb logcat -d -v threadtime > "$DIAG/startup-timeout-logcat.txt" || true
