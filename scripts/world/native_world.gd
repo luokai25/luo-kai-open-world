@@ -241,7 +241,7 @@ func _build_foliage() -> void:
 	var ti=MultiMeshInstance3D.new(); ti.multimesh=trunks; ti.material_override=trunk_mat; add_child(ti)
 	for i in range(0,150,3):
 		var xform=trunks.get_instance_transform(i)
-		var tree_body=StaticBody3D.new(); tree_body.position=xform.origin-Vector3(0,.0,0); tree_body.add_to_group("world_static_geometry"); add_child(tree_body)
+		var tree_body=StaticBody3D.new(); tree_body.position=xform.origin-Vector3(0,1.25*xform.basis.get_scale().y,0); tree_body.add_to_group("world_static_geometry"); add_child(tree_body)
 		var tree_collision=CollisionShape3D.new(); var tree_shape=CylinderShape3D.new(); tree_shape.radius=.25; tree_shape.height=2.5*xform.basis.get_scale().y; tree_collision.shape=tree_shape; tree_collision.position.y=1.25*xform.basis.get_scale().y; tree_body.add_child(tree_collision)
 	var bi=MultiMeshInstance3D.new(); bi.multimesh=branches; bi.material_override=branch_mat; add_child(bi)
 	var ni=MultiMeshInstance3D.new(); ni.multimesh=needles; ni.material_override=needle_mat; add_child(ni)
