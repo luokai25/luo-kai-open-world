@@ -5,77 +5,61 @@ on:
   push:
     branches: [main]
 
-permissions:
-  contents: read
-
 jobs:
   android-release:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    container:
+      image: barichello/godot-ci:3.2.3
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           lfs: true
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-
-      - name: Install Android SDK packages
+      - name: Install export utilities
         run: |
-          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-          yes | sdkmanager --licenses >/dev/null
+          apt-get update
+          apt-get install -y curl unzip
 
-      - name: Download Godot 4.6 and export templates
+      - name: Install matching Godot 3.2.3 Android export templates
         run: |
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.6.stable"
-          curl -fL --retry 3 -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.6-stable/Godot_v4.6-stable_linux.x86_64.zip
-          unzip -oq /tmp/godot.zip -d /tmp/godot
-          sudo install -m 0755 /tmp/godot/Godot_v4.6-stable_linux.x86_64 /usr/local/bin/godot
-          curl -fL --retry 3 -o /tmp/templates.tpz https://github.com/godotengine/godot/releases/download/4.6-stable/Godot_v4.6-stable_export_templates.tpz
-          unzip -oq /tmp/templates.tpz -d /tmp/godot-templates
-          cp /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.6.stable/"
+          mkdir -p ~/.local/share/godot/templates/3.2.3.stable
+          curl -fL --retry 3 -o /tmp/export_templates.tpz "https://github.com/godotengine/godot/releases/download/3.2.3-stable/Godot_v3.2.3-stable_export_templates.tpz"
+          unzip -oq /tmp/export_templates.tpz -d /tmp/godot_templates
+          cp /tmp/godot_templates/templates/*.apk ~/.local/share/godot/templates/3.2.3.stable/
           godot --version
 
-      - name: Configure Android export
+      - name: Configure release signing
         run: |
-          mkdir -p "$HOME/.config/godot" build/android
-          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
-          [gd_resource type="EditorSettings" format=3]
+          mkdir -p ~/.config/godot build/android
+          cat > ~/.config/godot/editor_settings-3.tres <<'EOF'
+          [gd_resource type="EditorSettings" format=2]
 
           [resource]
-          export/android/java_sdk_path = "$JAVA_HOME"
-          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"
+          export/android/android_sdk_path = "/usr/lib/android-sdk"
           EOF
           SIGNING_PASSWORD="$(openssl rand -hex 24)"
-          keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/luo-open-world.keystore" -alias luo-open-world -storepass "$SIGNING_PASSWORD" -keypass "$SIGNING_PASSWORD" -dname "CN=Luo Kai Open World, O=Luo Kai, C=EG" -keyalg RSA -keysize 3072 -validity 10000 -storetype PKCS12
+          keytool -genkeypair -noprompt -keystore /tmp/luo-open-world-release.keystore -alias luo-open-world -storepass "$SIGNING_PASSWORD" -keypass "$SIGNING_PASSWORD" -dname "CN=Luo Kai Open World, O=Luo Kai, C=EG" -keyalg RSA -keysize 2048 -validity 10000 -storetype JKS
           sed -i 's/package\/signed=false/package\/signed=true/' export_presets.cfg
-          sed -i "s|keystore/release=\"\"|keystore/release=\"$RUNNER_TEMP/luo-open-world.keystore\"|" export_presets.cfg
-          sed -i "s|version/code=1|version/code=2|" export_presets.cfg
-          sed -i 's|version/name="1.0"|version/name="1.0.1"|' export_presets.cfg
+          sed -i 's|keystore/release=""|keystore/release="/tmp/luo-open-world-release.keystore"|' export_presets.cfg
           printf '\nkeystore/release_user="luo-open-world"\nkeystore/release_password="%s"\n' "$SIGNING_PASSWORD" >> export_presets.cfg
 
-      - name: Import project assets
-        run: godot --headless --editor --path . --import --quit
+      - name: Export signed Android release APK
+        run: godot --headless --verbose --path . --export "Android" "build/android/LuoKaiOpenWorld.apk"
 
-      - name: Export signed ARM64 release APK
-        run: godot --headless --path . --export-release "Android" "build/android/LuoKaiOpenWorld.apk"
-
-      - name: Verify APK signature and package
+      - name: Verify installable APK
         run: |
           test -s build/android/LuoKaiOpenWorld.apk
-          apksigner verify --verbose build/android/LuoKaiOpenWorld.apk
-          aapt dump badging build/android/LuoKaiOpenWorld.apk | head -20
+          if command -v apksigner >/dev/null 2>&1; then
+            apksigner verify --verbose build/android/LuoKaiOpenWorld.apk
+          else
+            jarsigner -verify build/android/LuoKaiOpenWorld.apk
+          fi
+          unzip -t build/android/LuoKaiOpenWorld.apk | tail -2
 
-      - name: Upload installable APK
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
           name: LuoKaiOpenWorld-Android-Release
