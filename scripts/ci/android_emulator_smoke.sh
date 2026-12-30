@@ -19,7 +19,15 @@ adb shell getprop ro.dalvik.vm.native.bridge > "$DIAG/native-bridge.txt"
 adb install -r "$APK"
 adb shell pm path "$PACKAGE" | tee "$DIAG/package-path.txt"
 adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1
-sleep 12
+# First-run GL import and the initial world build can be slow under the
+# emulator's SwiftShader renderer. Do not send gameplay input while Android
+# is still displaying the launcher or an application-not-responding dialog.
+timeout 180 bash -c '
+  until adb logcat -d -s ActivityTaskManager:I | grep -q "Displayed com.luokai.openworld"; do
+    sleep 3
+  done
+'
+sleep 5
 adb exec-out screencap -p > "$DIAG/scene-before-input.png"
 
 # Real Android touch events exercise the landscape joystick and action HUD.
