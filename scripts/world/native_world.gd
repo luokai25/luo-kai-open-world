@@ -89,7 +89,7 @@ func _build_terrain3d() -> bool:
 
 func _make_terrain_asset(asset_name: String, low: Color, high: Color) -> Resource:
 	var asset=ClassDB.instantiate("Terrain3DTextureAsset")
-	asset.set("name",asset_name)
+	asset.call("set_asset_name",asset_name)
 	var image=Image.create(32,32,false,Image.FORMAT_RGBA8)
 	for y in range(32):
 		for x in range(32):
