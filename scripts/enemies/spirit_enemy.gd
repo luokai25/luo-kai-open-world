@@ -178,4 +178,3 @@ func apply_knockback(direction: Vector3, strength: float) -> void:
 	knockback_velocity = horizontal * strength
 	velocity.y = maxf(velocity.y, minf(5.0, strength * 0.22))
 	hit_flash = 1.0
-
