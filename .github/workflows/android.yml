@@ -101,7 +101,7 @@ jobs:
           test -f ../addons/effekseer/bin/android/libeffekseer.arm64.so
           test -f ../addons/effekseer/bin/linux/libeffekseer.x86_64.so
           mkdir -p ../../../assets/effects/effekseer
-          cp -a ../EffekseerForGodot4/Demo/effects/effect-materials/. ../../../assets/effects/effekseer/
+          cp -a EffekseerForGodot4/Demo/effects/effect-materials/. ../assets/effects/effekseer/
       - name: Configure Android export and signing
         shell: bash
         run: |
