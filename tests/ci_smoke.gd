@@ -23,6 +23,8 @@ func run_tests() -> void:
 		check(world!=null and world.has_voxel_terrain,"Voxel Tools underground volume is active")
 	else:
 		print("SKIP Voxel Tools native check: extension not staged in this environment")
+	if require_native:
+		check(Engine.has_singleton("EffekseerSystem"),"Effekseer runtime singleton is active")
 	check(npc!=null,"NPC instantiated")
 	check(enemy!=null,"enemy instantiated")
 	check(state!=null and state.get_status_text()!="","living world clock and weather state")
