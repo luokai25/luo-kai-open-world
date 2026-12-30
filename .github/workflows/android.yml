@@ -14,8 +14,8 @@ permissions:
   actions: write
 
 jobs:
-  android-release:
-    runs-on: ubuntu-24.04-arm
+  android-build:
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -168,16 +168,34 @@ jobs:
           test -s build/android/LuoKaiOpenWorld.apk
           unzip -t build/android/LuoKaiOpenWorld.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/android/LuoKaiOpenWorld.apk
-      - name: Boot Android emulator and install release APK
+      - name: Upload signed APK for emulator verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: LuoKaiOpenWorld-Android-Release
+          path: build/android/LuoKaiOpenWorld.apk
+          retention-days: 1
+  android-emulator:
+    needs: android-build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - uses: actions/download-artifact@v4
+        with:
+          name: LuoKaiOpenWorld-Android-Release
+          path: build/android
+      - name: Boot native ARM64 Android emulator and exercise gameplay
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: arm64-v8a
+          profile: pixel_2
           emulator-boot-timeout: 1200
           cores: 4
           ram-size: 4096M
-          profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: |
@@ -196,7 +214,7 @@ jobs:
             adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1
             sleep 12
             adb exec-out screencap -p > build/android/emulator-diagnostics/scene-before-input.png
-            # Exercise the real landscape HUD using independent Android touch streams.
+            # Exercise the landscape HUD with real Android touchscreen events.
             adb shell input swipe 113 967 113 900 1400
             adb shell input swipe 960 500 1210 500 650
             adb shell input swipe 1659 1014 1659 1014 900
@@ -205,7 +223,7 @@ jobs:
             adb shell input swipe 1844 1004 1844 1004 1200
             sleep 8
             PID="$(adb shell pidof "$PACKAGE" | tr -d '\r')"
-            test -n "$PID" || { adb logcat -d -v threadtime > build/android/emulator-diagnostics/logcat-full.txt; echo 'Game process exited after launch'; exit 1; }
+            test -n "$PID" || { adb logcat -d -v threadtime > build/android/emulator-diagnostics/logcat-full.txt; echo 'Game process exited after gameplay inputs'; exit 1; }
             echo "ANDROID_EMULATOR_GAME_PID=$PID"
             adb shell dumpsys activity activities > build/android/emulator-diagnostics/activities.txt
             adb shell dumpsys meminfo "$PACKAGE" > build/android/emulator-diagnostics/meminfo.txt
@@ -217,9 +235,10 @@ jobs:
             fi
             adb exec-out screencap -p > build/android/emulator-diagnostics/launch-screen.png
             test -s build/android/emulator-diagnostics/launch-screen.png
+            test -s build/android/emulator-diagnostics/scene-before-input.png
             echo 'ANDROID_EMULATOR_INSTALL_LAUNCH_PASS'
             echo 'ANDROID_EMULATOR_GAMEPLAY_TOUCH_SEQUENCE_PASS'
-            echo 'ANDROID_EMULATOR_PROCESS_SURVIVED_20_SECONDS'
+            echo 'ANDROID_EMULATOR_PROCESS_SURVIVED_AFTER_INPUT'
             echo 'ANDROID_EMULATOR_RUNTIME_DIAGNOSTICS_CAPTURED'
       - name: Upload Android emulator runtime diagnostics
         if: always()
@@ -229,7 +248,20 @@ jobs:
           path: build/android/emulator-diagnostics/
           if-no-files-found: ignore
           retention-days: 30
-      - name: Publish verified APK as a GitHub release
+  publish-release:
+    needs: android-emulator
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          submodules: false
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: LuoKaiOpenWorld-Android-Release
+          path: build/android
+      - name: Publish emulator-verified APK as a GitHub release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
