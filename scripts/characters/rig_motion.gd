@@ -30,7 +30,9 @@ func bind(target: Skeleton3D, female := false) -> void:
 	for bone_name in [
 		"hips", "spine", "chest", "upper_arm.L", "upper_arm.R",
 		"forearm.L", "forearm.R", "thigh.L", "thigh.R",
-		"shin.L", "shin.R", "foot.L", "foot.R"
+		"shin.L", "shin.R", "foot.L", "foot.R",
+		"neck", "head", "shoulder.L", "shoulder.R",
+		"hand.L", "hand.R", "toe.L", "toe.R"
 	]:
 		bone_ids[bone_name] = skeleton.find_bone(bone_name)
 	play_motion("idle_breathing_01", 0.25)
@@ -109,16 +111,24 @@ func _process(delta: float) -> void:
 	_pose("hips", Vector3(-lean * 0.22 + landing_pulse * 0.12 + action.x, 0.0, lateral_lean * 0.30 + action.z))
 	_pose("spine", Vector3(-lean - breathe + bob + landing_pulse * 0.16 + action.y, 0.0, lateral_lean))
 	_pose("chest", Vector3(lean * 0.28 - action.y * 0.28, 0.0, -lateral_lean * 0.42))
+	_pose("neck", Vector3(-breathe * 0.45 - action.y * 0.12, 0.0, lateral_lean * 0.24))
+	_pose("head", Vector3(breathe * 0.3 + sin(phase * 0.19) * 0.012, 0.0, -lateral_lean * 0.12))
+	_pose("shoulder.L", Vector3(0.0, 0.0, -lateral_lean * 0.12 + action.y * 0.18))
+	_pose("shoulder.R", Vector3(0.0, 0.0, -lateral_lean * 0.12 - action.y * 0.18))
 	_pose("upper_arm.L", Vector3(opposite * 0.54 - run_blend * 0.08 + action.y * 0.8, 0.0, -lateral_lean * 0.25))
 	_pose("upper_arm.R", Vector3(stride * 0.54 - attack_blend * 0.92 - run_blend * 0.08 - action.y, 0.0, -lateral_lean * 0.25))
 	_pose("forearm.L", Vector3(-0.12 - knee_left * 0.18 + absf(action.x) * 0.25, 0.0, 0.0))
 	_pose("forearm.R", Vector3(-0.12 - knee_right * 0.18 - attack_blend * 0.34 + absf(action.x) * 0.25, 0.0, 0.0))
+	_pose("hand.L", Vector3(-0.08 - opposite * 0.12, 0.0, action.y * 0.18))
+	_pose("hand.R", Vector3(-0.08 - stride * 0.12, 0.0, -action.y * 0.18))
 	_pose("thigh.L", Vector3(-stride * (0.58 + run_blend * 0.20) + action.x * 0.35, 0.0, 0.0))
 	_pose("thigh.R", Vector3(-opposite * (0.58 + run_blend * 0.20) - action.x * 0.35, 0.0, 0.0))
 	_pose("shin.L", Vector3(knee_left + maxf(0.0, -action.x) * 0.4, 0.0, 0.0))
 	_pose("shin.R", Vector3(knee_right + maxf(0.0, action.x) * 0.4, 0.0, 0.0))
 	_pose("foot.L", Vector3(-stride * 0.16 - action.x * 0.15, 0.0, 0.0))
 	_pose("foot.R", Vector3(-opposite * 0.16 + action.x * 0.15, 0.0, 0.0))
+	_pose("toe.L", Vector3(maxf(0.0, stride) * 0.12, 0.0, 0.0))
+	_pose("toe.R", Vector3(maxf(0.0, opposite) * 0.12, 0.0, 0.0))
 
 func _action_pose(family: String, pulse: float, stride: float, opposite: float) -> Vector3:
 	var strength := action_strength * float(motion_profile.get("amplitude", 1.0))
