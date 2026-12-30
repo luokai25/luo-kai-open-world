@@ -165,6 +165,10 @@ func run_tests() -> void:
 		)
 	var streamer = world.get_node_or_null("WorldChunkStreamer") if world else null
 	check(streamer != null, "world uses a dedicated player-centered chunk streamer")
+	check(
+		streamer != null and streamer.has_method("set_camera"),
+		"chunk queue prioritizes the third-person camera view"
+	)
 	if streamer and player:
 		check(
 			streamer.get("load_radius") == 1,

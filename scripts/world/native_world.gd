@@ -339,6 +339,7 @@ func set_player_camera(camera: Camera3D, player: Node3D) -> void:
 func _apply_player_streaming() -> void:
 	if is_instance_valid(chunk_streamer) and is_instance_valid(player_node):
 		chunk_streamer.call("set_player", player_node)
+		chunk_streamer.call("set_camera", player_camera)
 	if terrain3d:
 		terrain3d.call("set_camera", player_camera)
 		terrain3d.set("clipmap_target", player_node)

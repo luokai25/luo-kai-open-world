@@ -8,9 +8,9 @@ The first quality target is a stable 60 FPS on a mid-range Android device in the
 
 - Terrain3D owns the large landscape clipmap and its near-player collision window.
 - Vegetation, ground cover and decorative rocks are generated in deterministic 48 m chunks around the player.
-- A 3 x 3 active window is used for the mobile balanced profile; one chunk is created per frame to cap burst work.
+- A 3 x 3 active window is used for the mobile balanced profile; one chunk is created per frame to cap burst work. Missing chunks in front of the third-person camera are prioritized ahead of chunks behind the player.
 - Chunks outside a two-chunk retention radius are released. Deterministic coordinate seeds keep the same vegetation layout when a chunk is revisited.
-- Each chunk batches trunks, canopy, grass and rocks into four MultiMeshes. Only a small set of nearby tree trunks receive collision shapes.
+- Each chunk batches trunks, canopy, grass and rocks into four MultiMeshes. Ground cover uses crossed, alpha-cutout grass cards. Only a small set of nearby tree trunks receive collision shapes.
 - Voxel Tools underground terrain is activated on demand instead of allocating a second LOD terrain volume during every initial load.
 - Static terrain, river, paths and settlement construction is staged over frames. Riverbank rocks are a single MultiMesh.
 

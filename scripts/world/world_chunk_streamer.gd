@@ -6,6 +6,7 @@ extends Node
 @export var refresh_interval := 0.25
 var world: Node3D
 var player: Node3D
+var camera: Camera3D
 var loaded: Dictionary = {}
 var pending: Array[Vector2i] = []
 var desired: Dictionary = {}
@@ -20,6 +21,11 @@ func configure(owner_world: Node3D) -> void:
 
 func set_player(target: Node3D) -> void:
 	player = target
+	refresh_timer = 0.0
+
+
+func set_camera(target: Camera3D) -> void:
+	camera = target
 	refresh_timer = 0.0
 
 
@@ -65,6 +71,21 @@ func _refresh_window() -> void:
 		if desired.has(coord):
 			retained.append(coord)
 	pending = retained
+	var forward := Vector2(0.0, -1.0)
+	if is_instance_valid(camera):
+		var camera_forward := -camera.global_basis.z
+		forward = Vector2(camera_forward.x, camera_forward.z).normalized()
+	var priorities: Dictionary = {}
+	for coord in pending:
+		var chunk_center := Vector2(
+			(float(coord.x) + 0.5) * chunk_size, (float(coord.y) + 0.5) * chunk_size
+		)
+		var to_chunk := chunk_center - Vector2(player.global_position.x, player.global_position.z)
+		var view_alignment := to_chunk.normalized().dot(forward)
+		priorities[coord] = to_chunk.length() - view_alignment * 22.0
+	pending.sort_custom(
+		func(a: Vector2i, b: Vector2i) -> bool: return priorities[a] < priorities[b]
+	)
 
 
 func get_loaded_chunk_count() -> int:

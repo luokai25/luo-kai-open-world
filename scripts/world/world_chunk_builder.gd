@@ -14,6 +14,30 @@ func _stream_material(key: String, color: Color, roughness := 0.94) -> StandardM
 	return material
 
 
+func _grass_material() -> StandardMaterial3D:
+	if material_cache.has("grass"):
+		return material_cache["grass"]
+	var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.0, 0.0, 0.0, 0.0))
+	for blade in range(5):
+		var center_x := 6 + blade * 12
+		for y in range(18, 64):
+			var spread := int(float(y - 18) * 0.055)
+			for dx in range(-spread, spread + 1):
+				var px := clampi(center_x + dx, 0, 63)
+				var shade := 0.78 + float(blade % 3) * 0.09
+				image.set_pixel(px, y, Color(0.30 * shade, 0.50 * shade, 0.16 * shade, 1.0))
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.82, 0.92, 0.70)
+	material.albedo_texture = ImageTexture.create_from_image(image)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	material.alpha_scissor_threshold = 0.38
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.roughness = 1.0
+	material_cache["grass"] = material
+	return material
+
+
 func _add_stream_multimesh(
 	parent: Node3D, mesh: Mesh, transforms: Array[Transform3D], material: Material, shadows: bool
 ) -> void:
@@ -112,9 +136,12 @@ func build(world: Node3D, coord: Vector2i, chunk_size: float, quality_level: int
 		var scale := local_rng.randf_range(0.58, 1.18)
 		var angle := local_rng.randf_range(0.0, TAU)
 		var pos := Vector3(lx, float(world.call("height_at", wx, wz)) + 0.22, lz)
-		grass_transforms.append(
-			Transform3D(Basis(Vector3.UP, angle).scaled(Vector3(scale, scale, scale)), pos)
-		)
+		var grass_basis := Basis(Vector3.RIGHT, PI * 0.5).rotated(Vector3.UP, angle)
+		grass_basis = grass_basis.scaled(Vector3(scale, scale, scale))
+		var crossed_basis := Basis(Vector3.RIGHT, PI * 0.5).rotated(Vector3.UP, angle + PI * 0.5)
+		crossed_basis = crossed_basis.scaled(Vector3(scale, scale, scale))
+		grass_transforms.append(Transform3D(grass_basis, pos))
+		grass_transforms.append(Transform3D(crossed_basis, pos))
 	for i in range(2 + quality_level * 2):
 		var lx := local_rng.randf_range(0.0, chunk_size)
 		var lz := local_rng.randf_range(0.0, chunk_size)
@@ -146,13 +173,7 @@ func build(world: Node3D, coord: Vector2i, chunk_size: float, quality_level: int
 		_stream_material("canopy", Color(0.12, 0.25, 0.15)),
 		false
 	)
-	_add_stream_multimesh(
-		chunk,
-		grass_mesh,
-		grass_transforms,
-		_stream_material("grass", Color(0.31, 0.43, 0.20)),
-		false
-	)
+	_add_stream_multimesh(chunk, grass_mesh, grass_transforms, _grass_material(), false)
 	_add_stream_multimesh(
 		chunk, rock_mesh, rock_transforms, _stream_material("rock", Color(0.30, 0.31, 0.29)), false
 	)
