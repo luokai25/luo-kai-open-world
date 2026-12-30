@@ -1,5 +1,9 @@
 name: Godot 4.6 Android Release
 
+concurrency:
+  group: android-release
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
