@@ -176,7 +176,7 @@ jobs:
           retention-days: 1
   android-emulator:
     needs: android-build
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: android-actions/setup-android@v3
@@ -191,11 +191,11 @@ jobs:
         with:
           api-level: 35
           target: google_apis
-          arch: arm64-v8a
+          arch: x86_64
           profile: pixel_2
           emulator-boot-timeout: 1200
-          cores: 3
-          ram-size: 3072M
+          cores: 4
+          ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: |
@@ -209,6 +209,8 @@ jobs:
             adb shell settings put system accelerometer_rotation 0
             adb shell settings put system user_rotation 1
             adb shell wm size 1920x1080
+            adb shell getprop ro.product.cpu.abilist > build/android/emulator-diagnostics/emulator-abi-list.txt
+            adb shell getprop ro.dalvik.vm.native.bridge > build/android/emulator-diagnostics/native-bridge.txt
             adb install -r "$APK"
             adb shell pm path "$PACKAGE" | tee build/android/emulator-diagnostics/package-path.txt
             adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1
