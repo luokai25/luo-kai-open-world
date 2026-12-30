@@ -230,7 +230,7 @@ func _build_foliage() -> void:
 		for b in range(5):
 			var angle=float(b)*TAU/5.0+rng.randf_range(-.16,.16)
 			var radial=Vector3(cos(angle),.22+rng.randf_range(0,.28),sin(angle)).normalized()
-			var branch_basis=Basis(Vector3.UP,radial)
+			var branch_axis=Vector3.UP.cross(radial).normalized(); var branch_basis=Basis(branch_axis,Vector3.UP.angle_to(radial))
 			var branch_pos=base+Vector3(0,2.05*size,0)+radial*.62*size
 			branches.set_instance_transform(branch_index,Transform3D(branch_basis.scaled(Vector3(size,size,size)),branch_pos)); branch_index+=1
 			for layer in range(4):
