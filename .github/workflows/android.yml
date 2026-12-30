@@ -1,4 +1,4 @@
-name: Android Test APK
+name: Android Release APK
 
 on:
   workflow_dispatch:
@@ -46,6 +46,7 @@ jobs:
           export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"
           export/android/android_sdk_path = "/usr/lib/android-sdk"
           EOF
+          keytool -genkeypair -noprompt -keystore /tmp/android-debug.keystore -alias androiddebugkey -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000 -storetype JKS
           SIGNING_PASSWORD="$(openssl rand -hex 24)"
           keytool -genkeypair -noprompt -keystore /tmp/luo-open-world-release.keystore -alias luo-open-world -storepass "$SIGNING_PASSWORD" -keypass "$SIGNING_PASSWORD" -dname "CN=Luo Kai Open World, O=Luo Kai, C=EG" -keyalg RSA -keysize 2048 -validity 10000 -storetype JKS
           sed -i 's/package\/signed=false/package\/signed=true/' export_presets.cfg
