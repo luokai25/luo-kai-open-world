@@ -148,7 +148,7 @@ func _physics_process(delta: float) -> void:
 	var model_basis := global_basis
 	if has_node("MaleFighterRig"):
 		model_basis = get_node("MaleFighterRig").global_basis
-	local_move_velocity = model_basis.inverse() * Vector3(velocity.x, 0.0, velocity.z)
+	local_move_velocity = model_basis.inverse() * velocity
 	if rig_motion:
 		var speed_ratio := Vector2(velocity.x, velocity.z).length() / sprint_speed
 		rig_motion.set_motion(
@@ -322,7 +322,16 @@ func dodge(dir: Vector3) -> void:
 	velocity.x = burst.x
 	velocity.z = burst.z
 	if rig_motion and rig_motion.has_method("play_motion"):
-		rig_motion.play_motion("dodge_forward_01", 1.0, 0.32)
+		var model_basis := global_basis
+		if has_node("MaleFighterRig"):
+			model_basis = get_node("MaleFighterRig").global_basis
+		var local_dodge := model_basis.inverse() * direction.normalized()
+		var dodge_motion := "dodge_forward_01"
+		if absf(local_dodge.x) > absf(local_dodge.z):
+			dodge_motion = "dodge_right_01" if local_dodge.x > 0.0 else "dodge_left_01"
+		elif local_dodge.z > 0.0:
+			dodge_motion = "dodge_back_01"
+		rig_motion.play_motion(dodge_motion, 1.0, 0.32)
 	if hud:
 		hud.toast("Dodge")
 
