@@ -14,6 +14,8 @@ func run_tests() -> void:
 	var player=main.get_node_or_null("Player"); var world=main.get_node_or_null("LivingWorld"); var npc=main.get_node_or_null("ElderShen"); var enemy=main.get_node_or_null("ForestSpirit"); var state=main.get_node_or_null("WorldState")
 	check(player!=null,"player instantiated")
 	check(world!=null,"procedural world instantiated")
+	check(world!=null and world.has_native_terrain,"Terrain3D native terrain is active")
+	check(world!=null and world.has_voxel_terrain,"Voxel Tools underground volume is active")
 	check(npc!=null,"NPC instantiated")
 	check(enemy!=null,"enemy instantiated")
 	check(state!=null and state.get_status_text()!="","living world clock and weather state")
@@ -22,7 +24,19 @@ func run_tests() -> void:
 	check(psk!=null and psk.get_bone_count()==14,"male fighter has 14-bone skin")
 	check(nsk!=null and nsk.get_bone_count()==14,"female fighter has 14-bone skin")
 	if player and enemy:
-		enemy.global_position=player.global_position+Vector3(0,0,-2); var before=enemy.hp; player.attack(); check(enemy.hp<before,"player sword attack damages enemy")
+		enemy.global_position=player.global_position+Vector3(0,0,-2)
+		var before=enemy.hp
+		player.begin_attack_charge()
+		for frame in range(40): await physics_frame
+		check(not player.charge_active,"charged attack releases at exactly 40 physics frames")
+		check(enemy.hp<before-12,"charged sword hit applies powered damage")
+		check(player.hit_stop_active or Engine.time_scale<1.0,"charged hit starts ten-frame hit-stop")
+		for frame in range(12): await physics_frame
+		check(is_equal_approx(Engine.time_scale,1.0),"hit-stop restores global time scale")
+		var props=get_nodes_in_group("breakable_props")
+		if props.size()>0: props[0].break_apart(Vector3(0,0,-1),20.0)
+		await process_frame
+		check(get_nodes_in_group("physics_fragments").size()>=1,"breakable props create physical debris")
 	if player and npc:
 		player.inventory.append("Qi Stone"); player.inventory.append("Qi Stone"); player.npc=npc; npc.interact(player); npc.interact(player); check(npc.completed,"NPC request completes and rewards player")
 	print("CI_SMOKE_FAILURES=",failures)

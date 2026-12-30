@@ -9,7 +9,7 @@ func break_apart(direction: Vector3, strength: float = 18.0) -> void:
 	broken=true
 	var parent=get_tree().current_scene
 	for i in range(8):
-		var piece=RigidBody3D.new(); piece.mass=.7; piece.gravity_scale=1.0; piece.linear_damp=.15; piece.angular_damp=.2
+		var piece=RigidBody3D.new(); piece.add_to_group("physics_fragments"); piece.mass=.7; piece.gravity_scale=1.0; piece.linear_damp=.15; piece.angular_damp=.2
 		var mesh=MeshInstance3D.new(); var box=BoxMesh.new(); box.size=Vector3(randf_range(.22,.48),randf_range(.22,.48),randf_range(.22,.48)); mesh.mesh=box
 		var mat=StandardMaterial3D.new(); mat.albedo_color=fragment_color; mat.roughness=.92; mesh.material_override=mat; piece.add_child(mesh)
 		var shape=CollisionShape3D.new(); var box_shape=BoxShape3D.new(); box_shape.size=box.size; shape.shape=box_shape; piece.add_child(shape)
