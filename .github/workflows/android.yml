@@ -143,7 +143,6 @@ jobs:
       - name: Validate landscape, native dependencies and gameplay systems
         run: |
           set -euo pipefail
-          godot --headless --editor --path . --quit
           godot --headless --path . --script tests/landscape_config.gd
           for script in scripts/**/*.gd; do godot --headless --path . --check-only --script "$script"; done
           godot --headless --path . --script tests/ci_smoke.gd

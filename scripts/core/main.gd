@@ -53,7 +53,7 @@ func _build_recast_navigation() -> void:
 	nav.agent_height=1.85
 	nav.agent_max_slope=42.0
 	nav.cell_size=.3
-	nav.cell_height=.2
+	nav.cell_height=.25
 	nav.geometry_parsed_geometry_type=NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	region.navigation_mesh=nav
 	add_child(region)
