@@ -65,9 +65,11 @@ func _build_terrain3d() -> bool:
 	if data==null:
 		terrain.queue_free()
 		return false
-	var import_result=data.call("import_images",[height_image,null,null],Vector3(-512,0,-512),-20.0,40.0)
-	if import_result!=OK:
-		push_warning("Terrain3D heightmap import failed; using procedural mesh fallback.")
+	var images: Array[Image] = [height_image, null, null]
+	data.call("import_images",images,Vector3(-512,0,-512),-20.0,40.0)
+	# Terrain3D v1.1 import_images returns void; verify the resulting region instead.
+	if int(data.call("get_region_count")) <= 0:
+		push_warning("Terrain3D heightmap import produced no regions; using procedural mesh fallback.")
 		terrain.queue_free()
 		return false
 	var assets=terrain.get("assets")
