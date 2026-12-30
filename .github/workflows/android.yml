@@ -147,6 +147,11 @@ jobs:
           RELEASE_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - name: Restore compressed rigged character assets
         run: gunzip -kf assets/characters/*.glb.gz
+      - name: Import project resources with native extensions enabled
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path . --import
+          test -d .godot/imported
       - name: Validate landscape, native dependencies and gameplay systems
         run: |
           set -euo pipefail
