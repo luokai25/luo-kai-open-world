@@ -32,7 +32,7 @@ jobs:
           packages: platform-tools
       - name: Install Android SDK components and native build tools
         run: |
-          sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018'
+          sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
           sudo apt-get update
           sudo apt-get install -y build-essential scons
       - name: Install Godot 4.6 and export templates
@@ -85,7 +85,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /tmp/native/effekseer addons ../assets/effects/effekseer
+          mkdir -p /tmp/native/effekseer addons assets/effects/effekseer
           curl -L --fail -o /tmp/native/effekseer.zip https://github.com/effekseer/EffekseerForGodot4/releases/download/1.80.7/EffekseerForGodot4-180_7.zip
           unzip -q /tmp/native/effekseer.zip -d /tmp/native/effekseer
           EFFEKSEER_ADDON="$(find /tmp/native/effekseer -type d -path '*/addons/effekseer' -print -quit)"
