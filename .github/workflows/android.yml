@@ -168,6 +168,51 @@ jobs:
           test -s build/android/LuoKaiOpenWorld.apk
           unzip -t build/android/LuoKaiOpenWorld.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/android/LuoKaiOpenWorld.apk
+      - name: Boot Android emulator and install release APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: |
+            set -euo pipefail
+            APK=build/android/LuoKaiOpenWorld.apk
+            PACKAGE=com.luokai.openworld
+            mkdir -p build/android/emulator-diagnostics
+            adb wait-for-device
+            adb shell settings put system accelerometer_rotation 0
+            adb shell settings put system user_rotation 1
+            adb install -r "$APK"
+            adb shell pm path "$PACKAGE" | tee build/android/emulator-diagnostics/package-path.txt
+            adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1
+            sleep 45
+            PID="$(adb shell pidof "$PACKAGE" | tr -d '\r')"
+            test -n "$PID" || { adb logcat -d -v threadtime > build/android/emulator-diagnostics/logcat-full.txt; echo 'Game process exited after launch'; exit 1; }
+            echo "ANDROID_EMULATOR_GAME_PID=$PID"
+            adb shell dumpsys activity activities > build/android/emulator-diagnostics/activities.txt
+            adb shell dumpsys meminfo "$PACKAGE" > build/android/emulator-diagnostics/meminfo.txt
+            adb shell dumpsys gfxinfo "$PACKAGE" > build/android/emulator-diagnostics/gfxinfo.txt
+            adb logcat -d -v threadtime > build/android/emulator-diagnostics/logcat-full.txt
+            if grep -E 'FATAL EXCEPTION|Fatal signal|ANR in com\.luokai\.openworld' build/android/emulator-diagnostics/logcat-full.txt; then
+              echo 'Android runtime crash or ANR detected'
+              exit 1
+            fi
+            adb exec-out screencap -p > build/android/emulator-diagnostics/launch-screen.png
+            test -s build/android/emulator-diagnostics/launch-screen.png
+            echo 'ANDROID_EMULATOR_INSTALL_LAUNCH_PASS'
+            echo 'ANDROID_EMULATOR_PROCESS_SURVIVED_45_SECONDS'
+            echo 'ANDROID_EMULATOR_RUNTIME_DIAGNOSTICS_CAPTURED'
+      - name: Upload Android emulator runtime diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-Emulator-Runtime-Diagnostics
+          path: build/android/emulator-diagnostics/
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Publish verified APK as a GitHub release
         uses: softprops/action-gh-release@v2
         with:
