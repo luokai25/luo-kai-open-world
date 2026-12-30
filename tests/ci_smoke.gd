@@ -58,8 +58,7 @@ func run_tests() -> void:
 	if require_native:
 		check(Engine.has_singleton("EffekseerSystem"), "Effekseer runtime singleton is active")
 		check(
-			ClassDB.class_exists("EffekseerEmitter3D"),
-			"Effekseer 3D emitter class is registered"
+			ClassDB.class_exists("EffekseerEmitter3D"), "Effekseer 3D emitter class is registered"
 		)
 		var combat_effect = load("res://assets/effects/effekseer/ef_parts_hit01.efkefc")
 		check(combat_effect != null, "combat Effekseer resource imports and loads")
@@ -136,4 +135,3 @@ func run_tests() -> void:
 		check(npc.completed, "NPC request completes and rewards player")
 	print("CI_SMOKE_FAILURES=", failures)
 	quit(1 if failures > 0 else 0)
-
