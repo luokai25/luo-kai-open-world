@@ -60,9 +60,10 @@ func run_tests() -> void:
 			for bone_index in range(player_skeleton.get_bone_count()):
 				print("PLAYER_SKELETON_BONE=", player_skeleton.get_bone_name(bone_index))
 			check(player_skeleton.get_bone_count() >= 13, "player fighter rig has articulated body joints")
-		check(player.rig_motion != null, "player is connected to procedural motion controller")
-		if player.rig_motion:
-			check(player.rig_motion.play_motion("sword_slash_horizontal_01"), "player controller accepts a real sword motion")
+		var player_motion := player.get("rig_motion") as Node
+		check(player_motion != null, "player is connected to procedural motion controller")
+		if player_motion:
+			check(player_motion.play_motion("sword_slash_horizontal_01"), "player controller accepts a real sword motion")
 	if npc:
 		var npc_skeleton := npc.find_child("Skeleton3D", true, false) as Skeleton3D
 		check(npc_skeleton != null, "female cultivator NPC contains a live Skeleton3D")
