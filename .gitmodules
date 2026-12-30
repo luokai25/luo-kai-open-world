@@ -1,0 +1,15 @@
+[submodule "third_party/JoltPhysics"]
+	path = third_party/JoltPhysics
+	url = https://github.com/jrouwe/JoltPhysics.git
+[submodule "third_party/Terrain3D"]
+	path = third_party/Terrain3D
+	url = https://github.com/TokisanGames/Terrain3D.git
+[submodule "third_party/EffekseerForGodot4"]
+	path = third_party/EffekseerForGodot4
+	url = https://github.com/effekseer/EffekseerForGodot4.git
+[submodule "third_party/godot_voxel"]
+	path = third_party/godot_voxel
+	url = https://github.com/Zylann/godot_voxel.git
+[submodule "third_party/recastnavigation"]
+	path = third_party/recastnavigation
+	url = https://github.com/recastnavigation/recastnavigation.git

@@ -1,4 +1,4 @@
-; Luo Kai: Open World — Godot 4.6 mobile vertical slice
+; Luo Kai: Open World — Godot 4.6 landscape-only Android game
 config_version=5
 
 [application]
@@ -11,6 +11,9 @@ config/icon="res://assets/icon.png"
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/handheld/orientation=1
+
+[physics]
+3d/physics_engine="Jolt Physics"
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
