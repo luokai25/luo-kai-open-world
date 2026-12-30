@@ -1,4 +1,4 @@
-name: Android Release APK
+name: Android Test APK
 
 on:
   workflow_dispatch:
@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 jobs:
-  android-release:
+  build:
     runs-on: ubuntu-24.04
     container:
       image: barichello/godot-ci:3.2.3
@@ -17,52 +17,50 @@ jobs:
         with:
           lfs: true
 
-      - name: Install export utilities
+      - name: Install tools
         run: |
           apt-get update
           apt-get install -y curl unzip
 
-      - name: Install matching Godot 3.2.3 Android export templates
+      - name: Install matching Android export templates
         run: |
           mkdir -p ~/.local/share/godot/templates/3.2.3.stable
           curl -fL --retry 3 -o /tmp/export_templates.tpz "https://github.com/godotengine/godot/releases/download/3.2.3-stable/Godot_v3.2.3-stable_export_templates.tpz"
           unzip -oq /tmp/export_templates.tpz -d /tmp/godot_templates
           cp /tmp/godot_templates/templates/*.apk ~/.local/share/godot/templates/3.2.3.stable/
-          godot --version
+          test -s ~/.local/share/godot/templates/3.2.3.stable/android_debug.apk
+          test -s ~/.local/share/godot/templates/3.2.3.stable/android_release.apk
 
-      - name: Configure release signing
+      - name: Configure Android signing
         run: |
           mkdir -p ~/.config/godot build/android
           cat > ~/.config/godot/editor_settings-3.tres <<'EOF'
           [gd_resource type="EditorSettings" format=2]
 
           [resource]
+          export/android/adb = "/usr/bin/adb"
+          export/android/jarsigner = "/usr/bin/jarsigner"
+          export/android/debug_keystore = "/tmp/android-debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
           export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"
           export/android/android_sdk_path = "/usr/lib/android-sdk"
           EOF
-          SIGNING_PASSWORD="$(openssl rand -hex 24)"
-          keytool -genkeypair -noprompt -keystore /tmp/luo-open-world-release.keystore -alias luo-open-world -storepass "$SIGNING_PASSWORD" -keypass "$SIGNING_PASSWORD" -dname "CN=Luo Kai Open World, O=Luo Kai, C=EG" -keyalg RSA -keysize 2048 -validity 10000 -storetype JKS
-          sed -i 's/package\/signed=false/package\/signed=true/' export_presets.cfg
-          sed -i 's|keystore/release=""|keystore/release="/tmp/luo-open-world-release.keystore"|' export_presets.cfg
-          printf '\nkeystore/release_user="luo-open-world"\nkeystore/release_password="%s"\n' "$SIGNING_PASSWORD" >> export_presets.cfg
+          keytool -genkeypair -noprompt -keystore /tmp/android-debug.keystore -alias androiddebugkey -storepass android -keypass android -dname "CN=Luo Kai Open World Test, O=Luo Kai, C=EG" -keyalg RSA -keysize 2048 -validity 10000 -storetype JKS
 
-      - name: Export signed Android release APK
-        run: godot --headless --verbose --path . --export "Android" "build/android/LuoKaiOpenWorld.apk"
+      - name: Export installable Android APK
+        run: godot --headless --verbose --export-debug "Android" "build/android/LuoKaiOpenWorld.apk"
 
-      - name: Verify installable APK
+      - name: Verify APK
         run: |
           test -s build/android/LuoKaiOpenWorld.apk
-          if command -v apksigner >/dev/null 2>&1; then
-            apksigner verify --verbose build/android/LuoKaiOpenWorld.apk
-          else
-            jarsigner -verify build/android/LuoKaiOpenWorld.apk
-          fi
+          jarsigner -verify build/android/LuoKaiOpenWorld.apk
           unzip -t build/android/LuoKaiOpenWorld.apk | tail -2
 
-      - name: Upload release APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LuoKaiOpenWorld-Android-Release
+          name: LuoKaiOpenWorld-Android-Test
           path: build/android/LuoKaiOpenWorld.apk
           if-no-files-found: error
           retention-days: 30
