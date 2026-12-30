@@ -51,9 +51,18 @@ adb shell dumpsys activity activities > "$DIAG/activities.txt"
 adb shell dumpsys meminfo "$PACKAGE" > "$DIAG/meminfo.txt"
 adb shell dumpsys gfxinfo "$PACKAGE" > "$DIAG/gfxinfo.txt"
 adb logcat -d -v threadtime > "$DIAG/logcat-full.txt"
+adb logcat -d --pid "$PID" -v threadtime > "$DIAG/game-process-logcat.txt"
+adb shell dumpsys activity lastanr > "$DIAG/last-anr.txt" 2>&1 || true
 
-if grep -E 'FATAL EXCEPTION|Fatal signal|ANR in com\.luokai\.openworld' "$DIAG/logcat-full.txt"; then
-  echo "Android runtime crash or ANR detected" >&2
+# Emulator system services (notably Bluetooth and Pixel Launcher) can crash
+# independently on heavily loaded SwiftShader runners. Only fail on a fatal
+# event from the actual game process or an ANR explicitly naming our package.
+if grep -E 'FATAL EXCEPTION|Fatal signal|SIGABRT|SIGSEGV' "$DIAG/game-process-logcat.txt"; then
+  echo "Game process runtime crash detected" >&2
+  exit 1
+fi
+if grep -F "$PACKAGE" "$DIAG/last-anr.txt"; then
+  echo "Android reported an ANR for the game package" >&2
   exit 1
 fi
 
