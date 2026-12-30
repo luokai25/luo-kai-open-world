@@ -10,7 +10,7 @@ A landscape-only, third-person medieval cultivation RPG rebuilt on Godot 4.6 for
 - Procedural PBR terrain layers, fog, directional shadows, animated river shader and instanced forest foliage.
 - Living world clock, seasonal weather, day/night lighting, fog response, spiritual pressure, settlement activity and local threat.
 - Original skinned male and female GLB fighters based on the supplied front/side/back turnaround, with embedded fabric textures and 14-bone skeletons.
-- Third-person movement, touch controls, dodge, sword combat, qi gathering, enemy AI, NPC interaction and a starter request/reward loop.
+- Third-person movement, touch controls, dodge, qi gathering, enemy AI, NPC interaction and a starter request/reward loop.\n- Charged combat: hold for exactly 40 physics frames; a charged hit applies a 10-physics-frame hit-stop at 0.08 time scale, launches a radial shockwave, knocks enemies back and breaks nearby destructible props into rigid-body fragments.\n- Effekseer runtime integration for the qi charge, sword ribbon and impact/shockwave effects, with lightweight Godot visual fallbacks.
 
 ## Engine dependencies
 The pinned upstream engine repositories and the actual Godot integration strategy are documented in [ENGINE_INTEGRATION.md](ENGINE_INTEGRATION.md). Third-party licenses are recorded in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
