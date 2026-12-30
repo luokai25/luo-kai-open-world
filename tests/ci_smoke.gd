@@ -135,11 +135,27 @@ func run_tests() -> void:
 			player.jump_buffer_time > 0.0 and player.coyote_time > 0.0,
 			"jump buffer and coyote-time assists are enabled"
 		)
+		var saved_position = player.global_position
+		player.global_position = Vector3(40.0, 40.0, 40.0)
 		player.velocity = Vector3.ZERO
 		player.move_touch = Vector2(0.0, 1.0)
-		await physics_frame
-		check(player.velocity.z < 0.0, "mobile joystick forward input moves player forward")
+		for frame in range(4):
+			await physics_frame
+		print(
+			"MOBILE_MOVE_DIAG position=",
+			player.global_position,
+			" velocity=",
+			player.velocity,
+			" camera_forward=",
+			-player.camera.global_basis.z if player.camera else Vector3.ZERO
+		)
+		check(
+			player.velocity.z < -0.1 and player.global_position.z < 40.0,
+			"mobile joystick forward input moves player forward"
+		)
 		player.move_touch = Vector2.ZERO
+		player.velocity = Vector3.ZERO
+		player.global_position = saved_position
 		player.velocity = Vector3.ZERO
 		player.dodge(Vector3.FORWARD)
 		check(
