@@ -57,6 +57,12 @@ func run_tests() -> void:
 		print("SKIP Voxel Tools native check: extension not staged in this environment")
 	if require_native:
 		check(Engine.has_singleton("EffekseerSystem"), "Effekseer runtime singleton is active")
+		check(
+			ClassDB.class_exists("EffekseerEmitter3D"),
+			"Effekseer 3D emitter class is registered"
+		)
+		var combat_effect = load("res://assets/effects/effekseer/ef_parts_hit01.efkefc")
+		check(combat_effect != null, "combat Effekseer resource imports and loads")
 	check(npc != null, "NPC instantiated")
 	check(enemy != null, "enemy instantiated")
 	check(state != null and state.get_status_text() != "", "living world clock and weather state")
