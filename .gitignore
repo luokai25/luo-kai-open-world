@@ -4,3 +4,8 @@ imported/
 build/
 android/build/
 .github_workflow_hint
+
+.godot/
+build/
+*.import
+assets/characters/*.glb

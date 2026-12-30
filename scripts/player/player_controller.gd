@@ -1,0 +1,93 @@
+extends CharacterBody3D
+@export var walk_speed := 6.0
+@export var sprint_speed := 9.0
+@export var jump_velocity := 5.2
+@export var gravity := 18.0
+@export var attack_damage := 12
+var camera: Camera3D
+var hud: Node
+var npc: Node3D
+var enemy: Node3D
+var qi := 0
+var body_power := 1
+var hp := 100
+var attack_cd := 0.0
+var dodge_cd := 0.0
+var inventory: Array[String] = ["Worn Sword", "Qi Stone"]
+var rig_motion: Node
+var move_touch := Vector2.ZERO
+var look_touch := Vector2.ZERO
+var _last_look := Vector2.ZERO
+
+func _ready() -> void:
+	add_to_group("player")
+	var col=CollisionShape3D.new(); var capsule=CapsuleShape3D.new(); capsule.radius=.38; capsule.height=1.8; col.shape=capsule; col.position.y=.9; add_child(col)
+	for action in ["move_forward","move_back","move_left","move_right","attack","dodge","jump","sprint","interact","cultivate"]:
+		if not InputMap.has_action(action): InputMap.add_action(action)
+	var model = _load_rigged("res://assets/characters/male_fighter.glb")
+	if model:
+		model.name = "MaleFighterRig"; model.rotation.y = PI; add_child(model)
+		var sk=model.find_child("Skeleton3D",true,false) as Skeleton3D
+		rig_motion=preload("res://scripts/characters/rig_motion.gd").new(); add_child(rig_motion); rig_motion.bind(sk,false)
+		_attach_sword(sk)
+	_bind_key("move_forward",KEY_W); _bind_key("move_forward",KEY_UP); _bind_key("move_back",KEY_S); _bind_key("move_back",KEY_DOWN); _bind_key("move_left",KEY_A); _bind_key("move_left",KEY_LEFT); _bind_key("move_right",KEY_D); _bind_key("move_right",KEY_RIGHT); _bind_key("attack",KEY_J); _bind_key("dodge",KEY_K); _bind_key("jump",KEY_SPACE); _bind_key("sprint",KEY_SHIFT); _bind_key("interact",KEY_E); _bind_key("cultivate",KEY_C)
+
+func _load_rigged(path: String) -> Node3D:
+	var doc = GLTFDocument.new(); var state = GLTFState.new(); var err = doc.append_from_file(path, state)
+	if err != OK: push_error("Unable to load rigged character: " + path); return Node3D.new()
+	return doc.generate_scene(state)
+
+func _bind_key(action: String, code: int) -> void:
+	var ev=InputEventKey.new(); ev.physical_keycode=code; InputMap.action_add_event(action,ev)
+
+func _physics_process(delta: float) -> void:
+	attack_cd=maxf(0,attack_cd-delta); dodge_cd=maxf(0,dodge_cd-delta)
+	var input=Vector2(Input.get_action_strength("move_right")-Input.get_action_strength("move_left"),Input.get_action_strength("move_back")-Input.get_action_strength("move_forward")) + move_touch
+	input=input.limit_length(1.0)
+	var basis= camera.global_basis if camera else global_basis
+	var forward=-basis.z; forward.y=0; forward=forward.normalized(); var right=basis.x; right.y=0; right=right.normalized()
+	var dir=(right*input.x+forward*input.y).normalized()
+	var speed=sprint_speed if Input.is_action_pressed("sprint") else walk_speed
+	velocity.x=dir.x*speed; velocity.z=dir.z*speed
+	if not is_on_floor(): velocity.y-=gravity*delta
+	elif Input.is_action_just_pressed("jump"): velocity.y=jump_velocity
+	if dir.length()>.1: $MaleFighterRig.rotation.y=lerp_angle($MaleFighterRig.rotation.y,atan2(dir.x,dir.z),delta*10.0)
+	if rig_motion: rig_motion.set_motion(Vector2(velocity.x,velocity.z).length()/sprint_speed)
+	if Input.is_action_just_pressed("attack"): attack()
+	if Input.is_action_just_pressed("dodge"): dodge(dir)
+	if Input.is_action_just_pressed("interact") and npc: npc.interact(self)
+	if Input.is_action_just_pressed("cultivate"): qi+=10; hud.toast("Qi gathered +10") if hud else null
+	move_and_slide()
+
+func attack() -> void:
+	if rig_motion: rig_motion.set_motion(0.0,true)
+	if attack_cd>0: return
+	attack_cd=.55
+	if enemy and global_position.distance_to(enemy.global_position)<3.2:
+		enemy.take_damage(attack_damage+body_power*2); qi+=5
+		if hud: hud.toast("Strike landed • Qi +5")
+	else:
+		if hud: hud.toast("Blade strike")
+
+func dodge(dir: Vector3) -> void:
+	if dodge_cd>0: return
+	dodge_cd=.9; var d=dir if dir.length()>.1 else -global_basis.z; velocity+=d.normalized()*11.0; if hud: hud.toast("Dodge")
+
+func take_damage(amount: int) -> void:
+	hp=maxi(0,hp-amount)
+	if hud: hud.toast("Hit taken • HP %d" % hp)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenDrag and camera:
+		var pivot=camera.get_parent()
+		if pivot is Node3D:
+			pivot.rotate_y(-event.relative.x*0.004)
+			pivot.rotation.x=clampf(pivot.rotation.x-event.relative.y*0.003,-0.55,0.18)
+
+func _attach_sword(sk: Skeleton3D) -> void:
+	if not sk: return
+	var id=sk.find_bone("forearm.R"); if id<0: return
+	var grip=BoneAttachment3D.new(); grip.bone_name="forearm.R"; sk.add_child(grip)
+	var blade=MeshInstance3D.new(); var bm=BoxMesh.new(); bm.size=Vector3(.055,.62,.10); blade.mesh=bm; blade.position=Vector3(.02,-.34,.02)
+	var steel=StandardMaterial3D.new(); steel.albedo_color=Color(.52,.61,.68); steel.metallic=.85; steel.roughness=.22; blade.material_override=steel; grip.add_child(blade)
+	var guard=MeshInstance3D.new(); var gm=BoxMesh.new(); gm.size=Vector3(.25,.045,.10); guard.mesh=gm; guard.position=Vector3(.02,-.05,.02); var gold=StandardMaterial3D.new(); gold.albedo_color=Color(.62,.40,.14); gold.metallic=.75; guard.material_override=gold; grip.add_child(guard)
