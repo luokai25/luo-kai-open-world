@@ -227,7 +227,7 @@ func _perform_attack(charged: bool, _held_frames: int) -> void:
 	if rig_motion:
 		if rig_motion.has_method("play_motion"):
 			rig_motion.play_motion("sword_heavy_release_01" if charged else "sword_slash_horizontal_01", 1.0, 0.48)
-		rig_motion.set_motion(0.0, true)
+		rig_motion.set_motion(0.0, false)
 	var hit = false
 	if (
 		enemy
