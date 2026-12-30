@@ -98,8 +98,15 @@ jobs:
           test -f addons/effekseer/effekseer.gdextension
           grep -q 'android.arm64' addons/effekseer/effekseer.gdextension
           grep -q 'linux.x86_64' addons/effekseer/effekseer.gdextension
-          cp -a third_party/EffekseerForGodot4/Demo/effects/effect-materials/. assets/effects/effekseer/
-          cp -a third_party/EffekseerForGodot4/Demo/effects/samples/. assets/effects/effekseer/
+          EFFECTS_SOURCE="third_party/EffekseerForGodot4/Demo/effects/effect-materials"
+          cp -a "$EFFECTS_SOURCE/Materials" assets/effects/effekseer/
+          cp -a "$EFFECTS_SOURCE/Meshes" assets/effects/effekseer/
+          cp -a "$EFFECTS_SOURCE/Textures" assets/effects/effekseer/
+          cp "$EFFECTS_SOURCE/ef_parts_hit01.efkefc" assets/effects/effekseer/
+          test -s assets/effects/effekseer/ef_parts_hit01.efkefc
+          test -d assets/effects/effekseer/Materials
+          test -d assets/effects/effekseer/Meshes
+          test -d assets/effects/effekseer/Textures
       - name: Configure Android export and signing
         shell: bash
         run: |
