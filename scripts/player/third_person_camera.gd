@@ -38,6 +38,7 @@ func _ready() -> void:
 func bind(follow_target: Node3D) -> void:
 	target = follow_target
 	if is_instance_valid(target):
+		spring_arm.add_excluded_object(target.get_rid())
 		global_position = target.global_position
 		initialized = true
 

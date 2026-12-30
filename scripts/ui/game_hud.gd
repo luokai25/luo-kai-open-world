@@ -105,7 +105,7 @@ func _build_mobile_controls() -> void:
 	hint.anchor_bottom = 1.0
 	hint.position = Vector2(40, -27)
 	hint.size = Vector2(150, 18)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT.CENTER
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 9)
 	hint.add_theme_color_override("font_color", Color(0.90, 0.94, 0.98, 0.34))
 	root.add_child(hint)
@@ -163,10 +163,10 @@ func _process(delta: float) -> void:
 	status_refresh -= delta
 	if status_refresh <= 0.0 and player:
 		status_refresh = 0.20
-		var region := (
+		var region: String = (
 			world.get_region_name(player.global_position) if world else "Greenvale Meadows"
 		)
-		var weather := world_state.get_status_text() if world_state else "Clear"
+		var weather: String = world_state.get_status_text() if world_state else "Clear"
 		var charge := (
 			"   CHARGE %d%%" % int(float(player.charge_frames) / 40.0 * 100.0)
 			if player.charge_active

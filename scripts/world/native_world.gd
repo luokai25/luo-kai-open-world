@@ -224,15 +224,20 @@ func _build_terrain3d() -> bool:
 		return false
 	terrain.name = "Terrain3D_MainLandscape"
 	terrain.set("free_editor_textures", false)
-	var region_size = ClassDB.class_get_integer_constant("Terrain3D", "SIZE_1024")
+	var region_size = ClassDB.class_get_integer_constant("Terrain3D", "SIZE_256")
+	var height_resolution := 256
+	if region_size < 0:
+		region_size = ClassDB.class_get_integer_constant("Terrain3D", "SIZE_1024")
+		height_resolution = 1024
 	if region_size >= 0:
 		terrain.set("region_size", region_size)
 	add_child(terrain)
-	var height_image = Image.create(1024, 1024, false, Image.FORMAT_RF)
-	for z in range(1024):
-		for x in range(1024):
-			var wx = float(x) - 512.0
-			var wz = float(z) - 512.0
+	var half_resolution := float(height_resolution) * 0.5
+	var height_image = Image.create(height_resolution, height_resolution, false, Image.FORMAT_RF)
+	for z in range(height_resolution):
+		for x in range(height_resolution):
+			var wx = float(x) - half_resolution
+			var wz = float(z) - half_resolution
 			var normalized = clampf((height_at(wx, wz) + 20.0) / 40.0, 0.0, 1.0)
 			height_image.set_pixel(x, z, Color(normalized, 0, 0, 1))
 	var data = terrain.get("data")
@@ -240,7 +245,7 @@ func _build_terrain3d() -> bool:
 		terrain.queue_free()
 		return false
 	var images: Array[Image] = [height_image, null, null]
-	data.call("import_images", images, Vector3(-512, 0, -512), -20.0, 40.0)
+	data.call("import_images", images, Vector3(-half_resolution, 0, -half_resolution), -20.0, 40.0)
 	# Terrain3D v1.1 import_images returns void; verify the resulting region instead.
 	if int(data.call("get_region_count")) <= 0:
 		push_warning(
