@@ -27,6 +27,7 @@ func _ready() -> void:
 	pivot.add_child(cam)
 	cam.current = true
 	player.camera = cam
+	world.set_player_camera(cam,player)
 	npc = preload("res://scripts/npcs/living_npc.gd").new()
 	npc.name = "ElderShen"
 	npc.position = Vector3(-5, world.height_at(-5, -7), -7)
@@ -39,9 +40,25 @@ func _ready() -> void:
 	add_child(hud)
 	hud.bind(player, npc)
 	hud.world_state = world_state
+	_build_recast_navigation()
 	player.hud = hud
 	player.npc = npc
 	player.enemy = enemy
+
+func _build_recast_navigation() -> void:
+	var region=NavigationRegion3D.new()
+	region.name="RecastNavigationRegion"
+	var nav=NavigationMesh.new()
+	nav.agent_radius=.42
+	nav.agent_height=1.85
+	nav.agent_max_slope=42.0
+	nav.cell_size=.3
+	nav.cell_height=.2
+	nav.geometry_parsed_geometry_type=NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	region.navigation_mesh=nav
+	add_child(region)
+	await get_tree().process_frame
+	region.bake_navigation_mesh()
 
 func _build_environment() -> void:
 	var env = WorldEnvironment.new()

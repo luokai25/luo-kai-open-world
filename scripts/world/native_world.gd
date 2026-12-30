@@ -4,14 +4,20 @@ const SIZE := 160.0
 const RES := 96
 var rng := RandomNumberGenerator.new()
 var ground_body: StaticBody3D
+var terrain3d: Node3D
+var voxel_terrain: Node3D
+var has_native_terrain := false
+var has_voxel_terrain := false
 
 func _ready() -> void:
 	rng.seed = 20261230
 	_build_terrain()
+	_build_voxel_underground()
 	_build_river()
 	_build_village()
 	_build_foliage()
 	_build_landmarks()
+	_build_breakables()
 
 func height_at(x: float, z: float) -> float:
 	var hills = sin(x * 0.052) * 2.2 + cos(z * 0.047) * 1.8 + sin((x + z) * 0.027) * 2.8
@@ -23,6 +29,7 @@ func _mat(color: Color, rough := 0.9, metal := 0.0) -> StandardMaterial3D:
 	var m = StandardMaterial3D.new(); m.albedo_color = color; m.roughness = rough; m.metallic = metal; return m
 
 func _build_terrain() -> void:
+	if _build_terrain3d(): return
 	var vertices := PackedVector3Array(); var normals := PackedVector3Array(); var uvs := PackedVector2Array(); var indices := PackedInt32Array()
 	for z in range(RES + 1):
 		for x in range(RES + 1):
@@ -37,6 +44,97 @@ func _build_terrain() -> void:
 	var mi = MeshInstance3D.new(); mi.mesh = mesh; add_child(mi)
 	ground_body = StaticBody3D.new(); add_child(ground_body)
 	var shape = ConcavePolygonShape3D.new(); shape.set_faces(mesh.get_faces()); var col = CollisionShape3D.new(); col.shape = shape; ground_body.add_child(col)
+
+func _build_terrain3d() -> bool:
+	if not ClassDB.class_exists("Terrain3D"): return false
+	var terrain=ClassDB.instantiate("Terrain3D") as Node3D
+	if terrain==null: return false
+	terrain.name="Terrain3D_MainLandscape"
+	terrain.set("free_editor_textures",false)
+	var region_size=ClassDB.class_get_integer_constant("Terrain3D","SIZE_1024")
+	if region_size>=0: terrain.set("region_size",region_size)
+	add_child(terrain)
+	var height_image=Image.create(1024,1024,false,Image.FORMAT_RF)
+	for z in range(1024):
+		for x in range(1024):
+			var wx=float(x)-512.0; var wz=float(z)-512.0
+			var normalized=clampf((height_at(wx,wz)+20.0)/40.0,0.0,1.0)
+			height_image.set_pixel(x,z,Color(normalized,0,0,1))
+	var data=terrain.get("data")
+	if data==null:
+		terrain.queue_free()
+		return false
+	var import_result=data.call("import_images",[height_image,null,null],Vector3(-512,0,-512),-20.0,40.0)
+	if import_result!=OK:
+		push_warning("Terrain3D heightmap import failed; using procedural mesh fallback.")
+		terrain.queue_free()
+		return false
+	var assets=terrain.get("assets")
+	if assets and ClassDB.class_exists("Terrain3DTextureAsset"):
+		assets.call("set_texture_asset",0,_make_terrain_asset("Grass",Color(.15,.25,.12),Color(.30,.39,.19)))
+		assets.call("set_texture_asset",1,_make_terrain_asset("Rock",Color(.22,.23,.22),Color(.43,.42,.38)))
+		assets.call("set_texture_asset",2,_make_terrain_asset("Snow",Color(.63,.69,.72),Color(.91,.94,.96)))
+	var material=terrain.get("material")
+	if material:
+		material.set("auto_shader_enabled",true)
+		if material.has_method("set_shader_param"): material.call("set_shader_param","auto_slope",10.0)
+	terrain.set("collision_radius",96)
+	terrain.set("collision_shape_size",16)
+	terrain3d=terrain
+	has_native_terrain=true
+	return true
+
+func _make_terrain_asset(asset_name: String, low: Color, high: Color) -> Resource:
+	var asset=ClassDB.instantiate("Terrain3DTextureAsset")
+	asset.set("name",asset_name)
+	var image=Image.create(32,32,false,Image.FORMAT_RGBA8)
+	for y in range(32):
+		for x in range(32):
+			var n=randf_range(-.035,.035)
+			image.set_pixel(x,y,low.lerp(high,float(x+y)/62.0).lightened(n))
+	asset.set("albedo_texture",ImageTexture.create_from_image(image))
+	asset.set("uv_scale",0.025)
+	return asset
+
+func set_player_camera(camera: Camera3D, player: Node3D) -> void:
+	if terrain3d:
+		terrain3d.call("set_camera",camera)
+		terrain3d.set("clipmap_target",player)
+		terrain3d.set("collision_target",player)
+
+func _build_voxel_underground() -> void:
+	if not ClassDB.class_exists("VoxelLodTerrain") or not ClassDB.class_exists("VoxelGeneratorNoise2D") or not ClassDB.class_exists("VoxelMesherTransvoxel"): return
+	var generator=ClassDB.instantiate("VoxelGeneratorNoise2D")
+	var noise=FastNoiseLite.new(); noise.frequency=.006; noise.fractal_octaves=4; noise.fractal_gain=.48
+	generator.set("noise",noise); generator.set("height_range",24.0)
+	var volume=ClassDB.instantiate("VoxelLodTerrain") as Node3D
+	volume.name="VoxelUnderground"
+	volume.set("generator",generator)
+	volume.set("mesher",ClassDB.instantiate("VoxelMesherTransvoxel"))
+	volume.set("lod_count",3)
+	volume.set("generate_collisions",true)
+	volume.set("collision_lod_count",2)
+	volume.position=Vector3(0,-38,0)
+	add_child(volume)
+	voxel_terrain=volume
+	has_voxel_terrain=true
+
+func carve_underground_sphere(world_position: Vector3, radius: float) -> void:
+	if not voxel_terrain or not voxel_terrain.has_method("get_voxel_tool"): return
+	var tool=voxel_terrain.call("get_voxel_tool")
+	if tool:
+		tool.set("mode",1)
+		tool.call("do_sphere",voxel_terrain.to_local(world_position),radius)
+
+func _build_breakables() -> void:
+	for pos in [Vector3(-3,height_at(-3,3)+.4,3),Vector3(-5,height_at(-5,2)+.4,2),Vector3(-8,height_at(-8,4)+.4,4)]:
+		var prop=StaticBody3D.new()
+		prop.set_script(preload("res://scripts/combat/breakable_prop.gd"))
+		prop.position=pos
+		var visual=MeshInstance3D.new(); var box=BoxMesh.new(); box.size=Vector3(.9,.8,.9); visual.mesh=box
+		var mat=_mat(Color(.34,.22,.12)); visual.material_override=mat; visual.position.y=.4; prop.add_child(visual)
+		var shape=CollisionShape3D.new(); var collision=BoxShape3D.new(); collision.size=box.size; shape.shape=collision; shape.position.y=.4; prop.add_child(shape)
+		add_child(prop)
 
 func _box(parent: Node3D, pos: Vector3, size: Vector3, color: Color, rot := 0.0) -> MeshInstance3D:
 	var m = MeshInstance3D.new(); var b = BoxMesh.new(); b.size = size; m.mesh = b; m.position = pos; m.rotation.y = rot; m.material_override = _mat(color); parent.add_child(m); return m
