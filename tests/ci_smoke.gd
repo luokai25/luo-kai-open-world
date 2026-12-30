@@ -59,6 +59,11 @@ func run_tests() -> void:
 	)
 	var terrain_shader = load("res://shaders/terrain_layers.gdshader") as Shader
 	check(terrain_shader != null, "PBR fallback terrain shader compiles")
+	var river_shader = load("res://shaders/river.gdshader") as Shader
+	check(
+		river_shader != null and not river_shader.code.contains("screen_texture"),
+		"river shader uses mobile-safe procedural reflections without screen texture sampling"
+	)
 	var player_source = FileAccess.get_file_as_string("res://scripts/player/player_controller.gd")
 	check(
 		not player_source.contains("Input.is_action") and not player_source.contains("InputMap"),
@@ -186,6 +191,15 @@ func run_tests() -> void:
 		)
 	var hud = main.get_node_or_null("GameHUD")
 	check(hud != null, "mobile game HUD instantiated")
+	if hud:
+		check(
+			hud.process_mode == Node.PROCESS_MODE_ALWAYS,
+			"HUD keeps processing while gameplay is paused so pause controls stay interactive"
+		)
+		hud.call("_toggle_pause")
+		check(get_tree().paused, "pause control pauses world simulation")
+		hud.call("_toggle_pause")
+		check(not get_tree().paused, "resume control unpauses world simulation")
 	if hud:
 		check(
 			hud.find_child("PlayerVitals", true, false) != null,
