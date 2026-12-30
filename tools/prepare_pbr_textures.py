@@ -40,13 +40,13 @@ def build(asset: str) -> None:
     source_size = color.size
     if any(image.size != source_size for image in (displacement, normal, ao, roughness)):
         raise RuntimeError(f"Inconsistent source channel dimensions for {asset}")
-    if source_size != (1024, 1024):
+    if source_size != (512, 512):
         resampling = Image.Resampling.LANCZOS
-        color = color.resize((1024, 1024), resampling)
-        displacement = displacement.resize((1024, 1024), resampling)
-        normal = normal.resize((1024, 1024), resampling)
-        ao = ao.resize((1024, 1024), resampling)
-        roughness = roughness.resize((1024, 1024), resampling)
+        color = color.resize((512, 512), resampling)
+        displacement = displacement.resize((512, 512), resampling)
+        normal = normal.resize((512, 512), resampling)
+        ao = ao.resize((512, 512), resampling)
+        roughness = roughness.resize((512, 512), resampling)
 
     albedo_height = color.convert("RGBA")
     albedo_height.putalpha(displacement)
@@ -59,7 +59,7 @@ def build(asset: str) -> None:
     packed = np.dstack((np.round(normal_rgb * 255.0).astype(np.uint8), np.asarray(roughness)))
     Image.fromarray(packed, "RGBA").save(OUTPUT / f"{asset}_nrm_roughness.png", optimize=True)
     roughness.save(OUTPUT / f"{asset}_roughness.png", optimize=True)
-    print(f"Prepared {asset}: 3 x 1024x1024 PBR maps")
+    print(f"Prepared {asset}: 3 x 512x512 mobile PBR maps")
 
 
 def main() -> None:

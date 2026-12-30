@@ -44,6 +44,12 @@ func run_tests() -> void:
 	var npc = main.get_node_or_null("ElderShen")
 	var enemy = main.get_node_or_null("ForestSpirit")
 	var state = main.get_node_or_null("WorldState")
+	if world:
+		for frame in range(60):
+			if world.initial_build_complete:
+				break
+			await process_frame
+		check(world.initial_build_complete, "world boot is staged across frames and completes")
 	check(player != null, "player instantiated")
 	check(world != null, "authored Spirit Valley world instantiated")
 	var project_settings = FileAccess.get_file_as_string("res://project.godot")
@@ -118,8 +124,8 @@ func run_tests() -> void:
 				var texture_path = "res://assets/materials/cc0/" + asset_name + suffix
 				var packed_texture = load(texture_path) as Texture2D
 				check(
-					packed_texture != null and packed_texture.get_width() == 1024,
-					"1K CC0 PBR map imports: " + asset_name + suffix
+					packed_texture != null and packed_texture.get_width() == 512,
+					"mobile CC0 PBR map imports: " + asset_name + suffix
 				)
 		var timber_material = (
 			world.call("_pbr_mat", "Wood035", Color.WHITE, 0.84) as StandardMaterial3D
@@ -157,8 +163,42 @@ func run_tests() -> void:
 			world.get_region_name(Vector3(-12, 0, -4)) == "Old Hearth Village",
 			"authored world regions resolve by location"
 		)
+	var streamer = world.get_node_or_null("WorldChunkStreamer") if world else null
+	check(streamer != null, "world uses a dedicated player-centered chunk streamer")
+	if streamer and player:
+		check(
+			streamer.get("load_radius") == 1,
+			"mobile chunk visibility uses a bounded 3x3 active window"
+		)
+		for frame in range(12):
+			await process_frame
+		check(
+			streamer.call("get_loaded_chunk_count") >= 6,
+			"nearby vegetation chunks stream progressively without a monolithic spawn"
+		)
+		check(
+			world.has_method("activate_underground") and not world.has_voxel_terrain,
+			"voxel cave is deferred until exploration requires it"
+		)
 	var hud = main.get_node_or_null("GameHUD")
 	check(hud != null, "mobile game HUD instantiated")
+	if hud:
+		check(
+			hud.find_child("PlayerVitals", true, false) != null,
+			"redesigned glass player vitals HUD is present"
+		)
+		check(
+			hud.find_child("LocationCompass", true, false) != null,
+			"world location and time compass is present"
+		)
+		check(
+			hud.find_child("PauseOverlay", true, false) != null,
+			"pause and graphics settings panel is present"
+		)
+		check(
+			hud.find_child("RuntimeDiagnostics", true, false) != null,
+			"live FPS and memory diagnostics are present"
+		)
 	if hud:
 		var movement_stick = hud.get_node_or_null("TouchRoot/MovementJoystick")
 		check(movement_stick != null, "mobile analog movement joystick exists")
@@ -211,7 +251,10 @@ func run_tests() -> void:
 	else:
 		print("SKIP Terrain3D native check: extension not staged in this environment")
 	if require_native or ClassDB.class_exists("VoxelLodTerrain"):
-		check(world != null and world.has_voxel_terrain, "Voxel Tools underground volume is active")
+		check(
+			world != null and world.has_method("activate_underground"),
+			"Voxel Tools cave system is available for on-demand activation"
+		)
 	else:
 		print("SKIP Voxel Tools native check: extension not staged in this environment")
 	if require_native:

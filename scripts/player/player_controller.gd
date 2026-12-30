@@ -20,6 +20,7 @@ var enemy: Node3D
 var qi := 0
 var body_power := 1
 var hp := 100
+var stamina := 100.0
 var attack_cd := 0.0
 var dodge_cd := 0.0
 var inventory: Array[String] = ["Worn Sword", "Qi Stone"]
@@ -97,7 +98,14 @@ func _physics_process(delta: float) -> void:
 	var moving := direction.length_squared() > 0.012
 	if moving:
 		last_move_direction = direction
-	var speed := sprint_speed if sprint_touch else walk_speed
+	var sprinting_active := sprint_touch and moving and is_on_floor() and stamina > 0.5
+	if sprinting_active:
+		stamina = maxf(0.0, stamina - delta * 24.0)
+		if stamina <= 0.0:
+			sprinting_active = false
+	else:
+		stamina = minf(100.0, stamina + delta * 17.0)
+	var speed := sprint_speed if sprinting_active else walk_speed
 	var target_horizontal := direction * speed
 	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
 	var acceleration := ground_acceleration if is_on_floor() else air_acceleration
@@ -130,10 +138,15 @@ func _physics_process(delta: float) -> void:
 		model.rotation.y = lerp_angle(
 			model.rotation.y, atan2(direction.x, direction.z), delta * 9.5
 		)
-	local_move_velocity = global_basis.inverse() * Vector3(velocity.x, 0.0, velocity.z)
+	var model_basis := global_basis
+	if has_node("MaleFighterRig"):
+		model_basis = get_node("MaleFighterRig").global_basis
+	local_move_velocity = model_basis.inverse() * Vector3(velocity.x, 0.0, velocity.z)
 	if rig_motion:
 		var speed_ratio := Vector2(velocity.x, velocity.z).length() / sprint_speed
-		rig_motion.set_motion(speed_ratio, false, local_move_velocity, is_on_floor(), sprint_touch)
+		rig_motion.set_motion(
+			speed_ratio, false, local_move_velocity, is_on_floor(), sprinting_active
+		)
 	move_and_slide()
 	grounded_last_frame = is_on_floor()
 

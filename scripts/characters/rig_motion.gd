@@ -1,6 +1,7 @@
 extends Node3D
 ## Procedural locomotion layer: momentum lean, counter-swing, grounded gait and run posture.
 var skeleton: Skeleton3D
+var bone_ids: Dictionary = {}
 var phase := 0.0
 var locomotion := 0.0
 var attack_blend := 0.0
@@ -15,6 +16,23 @@ var landing_pulse := 0.0
 func bind(target: Skeleton3D, female := false) -> void:
 	skeleton = target
 	is_female = female
+	bone_ids.clear()
+	for bone_name in [
+		"hips",
+		"spine",
+		"chest",
+		"upper_arm.L",
+		"upper_arm.R",
+		"forearm.L",
+		"forearm.R",
+		"thigh.L",
+		"thigh.R",
+		"shin.L",
+		"shin.R",
+		"foot.L",
+		"foot.R"
+	]:
+		bone_ids[bone_name] = skeleton.find_bone(bone_name)
 
 
 func set_motion(
@@ -74,6 +92,6 @@ func _process(delta: float) -> void:
 
 
 func _pose(bone_name: String, euler: Vector3) -> void:
-	var bone_id := skeleton.find_bone(bone_name)
+	var bone_id: int = bone_ids.get(bone_name, -1)
 	if bone_id >= 0:
 		skeleton.set_bone_pose_rotation(bone_id, Quaternion.from_euler(euler))

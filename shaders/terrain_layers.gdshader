@@ -35,12 +35,11 @@ void vertex() {
 
 void fragment() {
 	vec2 tiled_uv = UV * texture_scale;
-	float macro_noise = noise2(world_position.xz * 0.075);
-	float fine_noise = noise2(world_position.xz * 0.8) * 0.55 + noise2(world_position.xz * 1.9) * 0.45;
-	float slope_rock = smoothstep(0.24, 0.64, terrain_slope + macro_noise * 0.12);
-	float high_rock = smoothstep(10.0, 16.0, terrain_height) * 0.48;
+	float macro_noise = noise2(world_position.xz * 0.045);
+	float slope_rock = smoothstep(0.24, 0.64, terrain_slope + macro_noise * 0.10);
+	float high_rock = smoothstep(10.0, 16.0, terrain_height) * 0.42;
 	float rock_mask = clamp(max(slope_rock, high_rock), 0.0, 1.0);
-	float soil_mask = (1.0 - rock_mask) * (0.22 + smoothstep(0.34, 0.78, 1.0 - fine_noise) * 0.24);
+	float soil_mask = (1.0 - rock_mask) * (0.24 + macro_noise * 0.12);
 	vec3 grass = texture(grass_texture, tiled_uv).rgb * grass_color.rgb;
 	vec3 soil = texture(soil_texture, tiled_uv * 0.83).rgb * soil_color.rgb;
 	vec3 rock = texture(rock_texture, tiled_uv * 1.37).rgb * rock_color.rgb;
@@ -58,7 +57,7 @@ void fragment() {
 	float soil_rough = texture(soil_normal, tiled_uv * 0.83).a;
 	float rock_rough = texture(rock_normal, tiled_uv * 1.37).a;
 	float blended_rough = mix(mix(grass_rough, soil_rough, soil_mask), rock_rough, rock_mask);
-	float fleck = 0.92 + fine_noise * 0.16;
+	float fleck = 0.96 + macro_noise * 0.08;
 	ALBEDO = base * fleck;
 	NORMAL_MAP = normalize(blended_normal) * 0.5 + 0.5;
 	AO = clamp(blended_ao, 0.48, 1.0);

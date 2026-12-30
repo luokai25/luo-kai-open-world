@@ -2,7 +2,6 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled;
 uniform vec4 shallow_color : source_color = vec4(0.10,0.32,0.34,0.82);
 uniform vec4 deep_color : source_color = vec4(0.025,0.12,0.18,0.94);
-uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
 uniform float wave_scale = 0.16;
 void fragment(){
 	float w1=sin(UV.x*38.0+TIME*1.2);

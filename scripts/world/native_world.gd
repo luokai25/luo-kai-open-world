@@ -14,6 +14,12 @@ var has_native_terrain := false
 var has_voxel_terrain := false
 var has_pbr_terrain_materials := false
 var pbr_material_cache: Dictionary = {}
+var chunk_streamer: Node
+var player_camera: Camera3D
+var player_node: Node3D
+var chunk_builder = preload("res://scripts/world/world_chunk_builder.gd").new()
+var quality_level := 1
+var initial_build_complete := false
 
 
 func _ready() -> void:
@@ -26,15 +32,24 @@ func _ready() -> void:
 	detail_noise.seed = 20261231
 	detail_noise.frequency = 0.095
 	detail_noise.fractal_octaves = 3
+	chunk_streamer = Node.new()
+	chunk_streamer.name = "WorldChunkStreamer"
+	chunk_streamer.set_script(preload("res://scripts/world/world_chunk_streamer.gd"))
+	chunk_streamer.call("configure", self)
+	add_child(chunk_streamer)
 	_build_terrain()
-	_build_voxel_underground()
+	await get_tree().process_frame
 	_build_river()
-	_build_paths()
-	_build_village()
-	_build_foliage()
-	_build_ground_cover()
+	await get_tree().process_frame
+	await _build_paths()
+	await get_tree().process_frame
+	await _build_village()
+	await get_tree().process_frame
 	_build_landmarks()
 	_build_breakables()
+	initial_build_complete = true
+	if is_instance_valid(player_node):
+		_apply_player_streaming()
 
 
 func river_center_x(z: float) -> float:
@@ -316,17 +331,48 @@ func _make_terrain_asset(
 
 
 func set_player_camera(camera: Camera3D, player: Node3D) -> void:
-	if has_voxel_terrain and ClassDB.class_exists("VoxelViewer") and voxel_viewer == null:
-		voxel_viewer = ClassDB.instantiate("VoxelViewer") as Node3D
-		voxel_viewer.name = "PlayerVoxelViewer"
-		voxel_viewer.set("view_distance", 64)
-		voxel_viewer.set("requires_collisions", true)
-		voxel_viewer.set("requires_visuals", true)
-		player.add_child(voxel_viewer)
+	player_camera = camera
+	player_node = player
+	_apply_player_streaming()
+
+
+func _apply_player_streaming() -> void:
+	if is_instance_valid(chunk_streamer) and is_instance_valid(player_node):
+		chunk_streamer.call("set_player", player_node)
 	if terrain3d:
-		terrain3d.call("set_camera", camera)
-		terrain3d.set("clipmap_target", player)
-		terrain3d.set("collision_target", player)
+		terrain3d.call("set_camera", player_camera)
+		terrain3d.set("clipmap_target", player_node)
+		terrain3d.set("collision_target", player_node)
+	if has_voxel_terrain and is_instance_valid(player_node):
+		if voxel_viewer == null and ClassDB.class_exists("VoxelViewer"):
+			voxel_viewer = ClassDB.instantiate("VoxelViewer") as Node3D
+			voxel_viewer.name = "PlayerVoxelViewer"
+			voxel_viewer.set("view_distance", 48)
+			voxel_viewer.set("requires_collisions", true)
+			voxel_viewer.set("requires_visuals", true)
+			player_node.add_child(voxel_viewer)
+
+
+func set_quality_profile(level: int) -> void:
+	quality_level = clampi(level, 0, 2)
+	if is_instance_valid(chunk_streamer):
+		chunk_streamer.call("invalidate_all")
+	var scene := get_tree().current_scene
+	if scene:
+		var sun := scene.get_node_or_null("ValleySun") as DirectionalLight3D
+		if sun:
+			sun.shadow_enabled = quality_level > 0
+			sun.directional_shadow_max_distance = [38.0, 52.0, 68.0][quality_level]
+
+
+func activate_underground() -> bool:
+	if has_voxel_terrain:
+		return true
+	if not ClassDB.class_exists("VoxelLodTerrain"):
+		return false
+	_build_voxel_underground()
+	_apply_player_streaming()
+	return has_voxel_terrain
 
 
 func _build_voxel_underground() -> void:
@@ -554,11 +600,17 @@ func _build_house(pos: Vector3, scale := 1.0, wall_tint := Color(0.78, 0.70, 0.5
 
 func _build_village() -> void:
 	_build_house(Vector3(-12, height_at(-12, -9), -9), 1.0, Color(0.78, 0.69, 0.54))
+	await get_tree().process_frame
 	_build_house(Vector3(-21, height_at(-21, -1), -1), 0.88, Color(0.68, 0.70, 0.64))
+	await get_tree().process_frame
 	_build_house(Vector3(-9, height_at(-9, 7), 7), 0.92, Color(0.77, 0.64, 0.48))
+	await get_tree().process_frame
 	_build_house(Vector3(0, height_at(0, -18), -18), 1.08, Color(0.70, 0.66, 0.56))
+	await get_tree().process_frame
 	_build_house(Vector3(-25, height_at(-25, -12), -12), 0.78, Color(0.72, 0.72, 0.62))
+	await get_tree().process_frame
 	_build_house(Vector3(-2, height_at(-2, 12), 12), 0.82, Color(0.78, 0.67, 0.52))
+	await get_tree().process_frame
 	# Broad cobbled market square and a stone-lined village well.
 	var square = _box(
 		self,
@@ -620,6 +672,7 @@ func _build_village() -> void:
 			stall, Vector3(0, .62, 1.25), Vector3(3.2, .95, .62), Color(.35, .22, .12)
 		)
 		counter.material_override = _pbr_mat("Wood035", Color(.58, .39, .24))
+		await get_tree().process_frame
 	# Four warm lanterns establish a readable settlement focal point at dusk.
 	for lamp_pos in [
 		Vector3(-18, 0, -4), Vector3(-6, 0, -4), Vector3(-12, 0, -12), Vector3(-12, 0, 4)
@@ -649,6 +702,7 @@ func _build_village() -> void:
 		light.omni_range = 8.5
 		light.shadow_enabled = false
 		lamp.add_child(light)
+		await get_tree().process_frame
 
 
 func _build_river() -> void:
@@ -680,19 +734,29 @@ func _build_river() -> void:
 	mat.shader = load("res://shaders/river.gdshader")
 	water.material_override = mat
 	add_child(water)
+	var rock_mesh := SphereMesh.new()
+	rock_mesh.radial_segments = 8
+	rock_mesh.rings = 5
+	var rock_transforms: Array[Transform3D] = []
 	for i in range(24):
 		var z = -72.0 + float(i) * 6.2
 		for side in [-1.0, 1.0]:
 			var x = river_center_x(z) + side * rng.randf_range(5.4, 8.2)
-			var rock = MeshInstance3D.new()
-			var mesh_rock = SphereMesh.new()
-			mesh_rock.radius = rng.randf_range(0.35, 0.9)
-			mesh_rock.height = mesh_rock.radius * 1.15
-			rock.mesh = mesh_rock
-			rock.scale = Vector3(1.2, 0.65, 1.5)
-			rock.position = Vector3(x, height_at(x, z) + 0.22, z)
-			rock.material_override = _mat(Color(0.25, 0.27, 0.25))
-			add_child(rock)
+			var size = rng.randf_range(0.35, 0.9)
+			var pos = Vector3(x, height_at(x, z) + 0.22, z)
+			var scale = Vector3(1.2 * size, 0.65 * size, 1.5 * size)
+			rock_transforms.append(Transform3D(Basis.from_scale(scale), pos))
+	var river_rocks := MultiMesh.new()
+	river_rocks.transform_format = MultiMesh.TRANSFORM_3D
+	river_rocks.mesh = rock_mesh
+	river_rocks.instance_count = rock_transforms.size()
+	for i in range(rock_transforms.size()):
+		river_rocks.set_instance_transform(i, rock_transforms[i])
+	var river_rock_instance := MultiMeshInstance3D.new()
+	river_rock_instance.multimesh = river_rocks
+	river_rock_instance.material_override = _mat(Color(0.25, 0.27, 0.25))
+	river_rock_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(river_rock_instance)
 
 
 func _build_paths() -> void:
@@ -741,198 +805,11 @@ func _build_paths() -> void:
 		trail.mesh = mesh
 		trail.material_override = _pbr_mat("PavingStones153", Color(0.78, 0.72, 0.60), 0.98)
 		add_child(trail)
+		await get_tree().process_frame
 
 
-func _tree(pos: Vector3, size: float) -> void:
-	var trunk = MeshInstance3D.new()
-	var cyl = CylinderMesh.new()
-	cyl.top_radius = .13 * size
-	cyl.bottom_radius = .23 * size
-	cyl.height = 2.5 * size
-	trunk.mesh = cyl
-	trunk.position = pos + Vector3(0, 1.25 * size, 0)
-	trunk.material_override = _mat(Color(.20, .12, .065))
-	add_child(trunk)
-	for k in range(3):
-		var branch = MeshInstance3D.new()
-		var cone = CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = (1.25 - .2 * k) * size
-		cone.height = 2.2 * size
-		branch.mesh = cone
-		branch.position = pos + Vector3(0, (2.0 + k * .65) * size, 0)
-		branch.material_override = _mat(Color(.10 + .02 * k, .20 + .025 * k, .12))
-		add_child(branch)
-
-
-func _build_foliage() -> void:
-	# A small number of source meshes are instanced into thousands of branch and needle cards.
-	var trunk_mesh = CylinderMesh.new()
-	trunk_mesh.top_radius = .13
-	trunk_mesh.bottom_radius = .23
-	trunk_mesh.height = 2.5
-	var branch_mesh = CylinderMesh.new()
-	branch_mesh.top_radius = .025
-	branch_mesh.bottom_radius = .07
-	branch_mesh.height = 1.55
-	var needle_mesh = PlaneMesh.new()
-	needle_mesh.size = Vector2(1.15, 1.45)
-	var trunk_mat = _mat(Color(.20, .12, .065))
-	var branch_mat = _mat(Color(.17, .105, .055))
-	var needle_mat = StandardMaterial3D.new()
-	needle_mat.albedo_color = Color(.72, .9, .66)
-	needle_mat.albedo_texture = _make_needle_texture()
-	needle_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	needle_mat.alpha_scissor_threshold = .42
-	needle_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	needle_mat.roughness = .88
-	needle_mat.subsurf_scatter_enabled = true
-	needle_mat.subsurf_scatter_strength = .42
-	needle_mat.subsurf_scatter_transmittance_color = Color(.36, .58, .24)
-	var trunks = MultiMesh.new()
-	trunks.transform_format = MultiMesh.TRANSFORM_3D
-	trunks.mesh = trunk_mesh
-	trunks.instance_count = 100
-	var branches = MultiMesh.new()
-	branches.transform_format = MultiMesh.TRANSFORM_3D
-	branches.mesh = branch_mesh
-	branches.instance_count = 400
-	var needles = MultiMesh.new()
-	needles.transform_format = MultiMesh.TRANSFORM_3D
-	needles.mesh = needle_mesh
-	needles.instance_count = 1600
-	var branch_index = 0
-	var needle_index = 0
-	for i in range(100):
-		var x = rng.randf_range(-72, 72)
-		var z = rng.randf_range(-72, 72)
-		if abs(x - river_center_x(z)) < 11.0 or Vector2(x + 12, z + 4).length() < 12.0:
-			x += 18
-		var size = rng.randf_range(.7, 1.4)
-		var base = Vector3(x, height_at(x, z), z)
-		trunks.set_instance_transform(
-			i,
-			Transform3D(
-				Basis.from_scale(Vector3(size, size, size)), base + Vector3(0, 1.25 * size, 0)
-			)
-		)
-		for b in range(4):
-			var angle = float(b) * TAU / 4.0 + rng.randf_range(-.16, .16)
-			var radial = Vector3(cos(angle), .22 + rng.randf_range(0, .28), sin(angle)).normalized()
-			var branch_axis = Vector3.UP.cross(radial).normalized()
-			var branch_basis = Basis(branch_axis, Vector3.UP.angle_to(radial))
-			var branch_pos = base + Vector3(0, 2.05 * size, 0) + radial * .62 * size
-			branches.set_instance_transform(
-				branch_index,
-				Transform3D(branch_basis.scaled(Vector3(size, size, size)), branch_pos)
-			)
-			branch_index += 1
-			for layer in range(4):
-				var card_angle = angle + float(layer) * PI * .5
-				var card_pos = (
-					base
-					+ Vector3(
-						cos(card_angle) * (.62 + .12 * layer) * size,
-						(2.15 + .42 * layer) * size,
-						sin(card_angle) * (.62 + .12 * layer) * size
-					)
-				)
-				var card_basis = Basis(Vector3.RIGHT, PI * .5).rotated(Vector3.UP, card_angle)
-				needles.set_instance_transform(
-					needle_index, Transform3D(card_basis.scaled(Vector3(size, size, 1)), card_pos)
-				)
-				needle_index += 1
-	var ti = MultiMeshInstance3D.new()
-	ti.multimesh = trunks
-	ti.material_override = trunk_mat
-	add_child(ti)
-	for i in range(0, 100, 4):
-		var xform = trunks.get_instance_transform(i)
-		var tree_body = StaticBody3D.new()
-		tree_body.position = xform.origin - Vector3(0, 1.25 * xform.basis.get_scale().y, 0)
-		tree_body.add_to_group("world_static_geometry")
-		add_child(tree_body)
-		var tree_collision = CollisionShape3D.new()
-		var tree_shape = CylinderShape3D.new()
-		tree_shape.radius = .25
-		tree_shape.height = 2.5 * xform.basis.get_scale().y
-		tree_collision.shape = tree_shape
-		tree_collision.position.y = 1.25 * xform.basis.get_scale().y
-		tree_body.add_child(tree_collision)
-	var bi = MultiMeshInstance3D.new()
-	bi.multimesh = branches
-	bi.material_override = branch_mat
-	add_child(bi)
-	var ni = MultiMeshInstance3D.new()
-	ni.multimesh = needles
-	ni.material_override = needle_mat
-	add_child(ni)
-
-
-func _build_ground_cover() -> void:
-	var blade = PlaneMesh.new()
-	blade.size = Vector2(0.34, 0.52)
-	var grass_mesh = MultiMesh.new()
-	grass_mesh.transform_format = MultiMesh.TRANSFORM_3D
-	grass_mesh.mesh = blade
-	grass_mesh.instance_count = 520
-	var grass_material = StandardMaterial3D.new()
-	grass_material.albedo_color = Color(0.31, 0.43, 0.20)
-	grass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	grass_material.alpha_scissor_threshold = 0.42
-	grass_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	grass_material.roughness = 1.0
-	var index = 0
-	while index < grass_mesh.instance_count:
-		var x = rng.randf_range(-74.0, 74.0)
-		var z = rng.randf_range(-74.0, 74.0)
-		if abs(x - river_center_x(z)) < 9.0 or Vector2(x + 12.0, z + 4.0).length() < 10.0:
-			continue
-		var base = Vector3(x, height_at(x, z) + 0.22, z)
-		var scale = rng.randf_range(0.55, 1.35)
-		var rotation = rng.randf_range(0.0, TAU)
-		grass_mesh.set_instance_transform(
-			index,
-			Transform3D(Basis(Vector3.UP, rotation).scaled(Vector3(scale, scale, scale)), base)
-		)
-		index += 1
-	var grass_instance = MultiMeshInstance3D.new()
-	grass_instance.multimesh = grass_mesh
-	grass_instance.material_override = grass_material
-	add_child(grass_instance)
-	var stone_material = _mat(Color(0.30, 0.31, 0.29), 0.96)
-	for i in range(48):
-		var x = rng.randf_range(-72.0, 72.0)
-		var z = rng.randf_range(-72.0, 72.0)
-		if abs(x - river_center_x(z)) < 10.0:
-			continue
-		var size = rng.randf_range(0.35, 1.25)
-		var boulder = MeshInstance3D.new()
-		var rock_mesh = SphereMesh.new()
-		rock_mesh.radius = size
-		rock_mesh.height = size * rng.randf_range(0.55, 1.15)
-		boulder.mesh = rock_mesh
-		boulder.scale = Vector3(rng.randf_range(0.8, 1.4), 0.72, rng.randf_range(0.8, 1.4))
-		boulder.position = Vector3(x, height_at(x, z) + size * 0.34, z)
-		boulder.rotation.y = rng.randf_range(0.0, TAU)
-		boulder.material_override = stone_material
-		add_child(boulder)
-
-
-func _make_needle_texture() -> Texture2D:
-	var image = Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	for cluster in range(7):
-		var center_x = 7 + cluster * 8
-		for stem in range(3):
-			var sx = center_x + stem * 2 - 2
-			for y in range(12, 58):
-				var spread = int((y - 12) * .10)
-				for dx in range(-spread, spread + 1):
-					var px = clampi(sx + dx, 0, 63)
-					var shade = randf_range(.72, 1.0)
-					image.set_pixel(px, y, Color(.10 * shade, .26 * shade, .075 * shade, 1.0))
-	return ImageTexture.create_from_image(image)
+func build_stream_chunk(coord: Vector2i, chunk_size: float) -> Node3D:
+	return chunk_builder.build(self, coord, chunk_size, quality_level)
 
 
 func _build_landmarks() -> void:
