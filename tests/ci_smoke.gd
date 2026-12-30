@@ -60,16 +60,49 @@ func run_tests() -> void:
 	)
 	var world_environment = main.get_node_or_null("CinematicWorldEnvironment")
 	check(
-		world_environment is WorldEnvironment and world_environment.environment.glow_enabled,
-		"cinematic environment has restrained bloom and procedural sky"
+		world_environment is WorldEnvironment and not world_environment.environment.glow_enabled,
+		"mobile cinematic environment uses a procedural sky without expensive fullscreen bloom"
 	)
 	var valley_sun = main.get_node_or_null("ValleySun")
 	check(
 		valley_sun is DirectionalLight3D and valley_sun.shadow_enabled,
 		"valley directional sunlight casts real-time shadows"
 	)
-	var camera_arm = main.get_node_or_null("Player/CameraPivot/CameraSpringArm")
-	check(camera_arm is SpringArm3D, "third-person camera uses a collision-aware spring arm")
+	var camera_arm = main.get_node_or_null("ThirdPersonCameraRig/CameraPivot/CameraSpringArm")
+	check(
+		camera_arm is SpringArm3D,
+		"smooth third-person camera rig uses a collision-aware spring arm"
+	)
+	var camera_rig = main.get_node_or_null("ThirdPersonCameraRig")
+	check(
+		camera_rig != null and camera_rig.target == player,
+		"third-person camera smoothly follows the player independently"
+	)
+	check(
+		(
+			camera_rig != null
+			and camera_rig.camera.current
+			and (-camera_rig.camera.global_basis.z).z < -0.8
+		),
+		"third-person camera starts behind the fighter and looks forward"
+	)
+	check(
+		player != null and player.camera_rig == camera_rig,
+		"player look input is routed to the camera rig"
+	)
+	check(
+		(
+			world != null
+			and (
+				(
+					world.has_native_terrain
+					and world.get_node_or_null("ImmediateTerrainCollision") != null
+				)
+				or (not world.has_native_terrain and world.ground_body != null)
+			)
+		),
+		"terrain has an immediate deterministic collision surface"
+	)
 	if world:
 		var pbr_assets = [
 			"Grass002",
@@ -127,10 +160,17 @@ func run_tests() -> void:
 	var hud = main.get_node_or_null("GameHUD")
 	check(hud != null, "mobile game HUD instantiated")
 	if hud:
-		check(
-			hud.get_node_or_null("TouchRoot/MovementJoystick") != null,
-			"mobile analog movement joystick exists"
-		)
+		var movement_stick = hud.get_node_or_null("TouchRoot/MovementJoystick")
+		check(movement_stick != null, "mobile analog movement joystick exists")
+		if movement_stick:
+			check(
+				movement_stick.custom_minimum_size.x >= 160.0,
+				"glassy circular movement control has a thumb-sized hit target"
+			)
+			check(
+				movement_stick.get_script().resource_path.ends_with("virtual_joystick.gd"),
+				"movement control uses the shared touch design system"
+			)
 		check(
 			hud.find_child("ATTACK", true, false) != null,
 			"mobile hold-to-charge attack control exists"
@@ -220,7 +260,7 @@ func run_tests() -> void:
 		)
 		check(
 			player.velocity.z < -0.1 and player.global_position.z < 40.0,
-			"mobile joystick forward input moves player forward"
+			"camera-relative mobile joystick input moves the player forward"
 		)
 		player.move_touch = Vector2.ZERO
 		player.velocity = Vector3.ZERO

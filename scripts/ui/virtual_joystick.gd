@@ -1,6 +1,5 @@
 extends Control
 signal vector_changed(value: Vector2)
-
 @export var radius := 66.0
 var finger_id := -1
 var knob := Vector2.ZERO
@@ -10,7 +9,7 @@ var active := false
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_NONE
-	custom_minimum_size = Vector2(176, 176)
+	custom_minimum_size = Vector2(168, 168)
 	queue_redraw()
 
 
@@ -30,13 +29,10 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _update_knob(point: Vector2) -> void:
-	var center = size * 0.5
-	var offset = point - center
-	if offset.length() > radius:
-		offset = offset.normalized() * radius
+	var offset := (point - size * 0.5).limit_length(radius)
 	knob = offset
-	var value = offset / radius
-	if value.length() < 0.13:
+	var value := offset / radius
+	if value.length() < 0.12:
 		value = Vector2.ZERO
 	vector_changed.emit(value.limit_length(1.0))
 	queue_redraw()
@@ -51,9 +47,13 @@ func _reset_stick() -> void:
 
 
 func _draw() -> void:
-	var center = size * 0.5
-	draw_circle(center, radius + 9.0, Color(0.035, 0.045, 0.055, 0.55))
-	draw_arc(center, radius, 0.0, TAU, 64, Color(0.72, 0.77, 0.82, 0.72), 2.0, true)
-	draw_circle(center, radius - 2.0, Color(0.18, 0.21, 0.24, 0.25))
-	draw_circle(center + knob, 27.0, Color(0.78, 0.82, 0.86, 0.88))
-	draw_arc(center + knob, 27.0, 0.0, TAU, 48, Color(0.95, 0.97, 1.0, 0.9), 2.0, true)
+	var c := size * 0.5
+	var alpha := 0.20 if active else 0.12
+	draw_circle(c, radius + 8.0, Color(0.025, 0.035, 0.045, 0.08))
+	draw_circle(c, radius, Color(0.70, 0.78, 0.86, alpha * 0.55))
+	draw_arc(c, radius, 0.0, TAU, 72, Color(0.84, 0.90, 0.96, alpha + 0.08), 1.5, true)
+	draw_arc(c, radius - 9.0, 0.0, TAU, 72, Color(0.84, 0.90, 0.96, alpha * 0.38), 1.0, true)
+	draw_circle(c + knob, 25.0, Color(0.80, 0.88, 0.96, 0.18 if active else 0.13))
+	draw_arc(
+		c + knob, 25.0, 0.0, TAU, 56, Color(0.94, 0.97, 1.0, 0.36 if active else 0.24), 1.25, true
+	)

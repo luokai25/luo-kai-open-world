@@ -17,25 +17,13 @@ func _ready() -> void:
 	player.name = "Player"
 	player.position = Vector3(0, world.height_at(0, 5) + 0.1, 5)
 	add_child(player)
-	var pivot = Node3D.new()
-	pivot.name = "CameraPivot"
-	pivot.position.y = 1.55
-	player.add_child(pivot)
-	var camera_arm = SpringArm3D.new()
-	camera_arm.name = "CameraSpringArm"
-	camera_arm.spring_length = 6.8
-	camera_arm.margin = 0.28
-	camera_arm.collision_mask = 1
-	camera_arm.position.y = 0.42
-	camera_arm.rotation.y = PI
-	pivot.add_child(camera_arm)
-	var cam = Camera3D.new()
-	cam.name = "Camera3D"
-	cam.rotation_degrees = Vector3(-13, 180, 0)
-	camera_arm.add_child(cam)
-	cam.current = true
-	player.camera = cam
-	world.set_player_camera(cam, player)
+	var camera_rig = preload("res://scripts/player/third_person_camera.gd").new()
+	camera_rig.name = "ThirdPersonCameraRig"
+	add_child(camera_rig)
+	camera_rig.bind(player)
+	player.camera_rig = camera_rig
+	player.camera = camera_rig.camera
+	world.set_player_camera(camera_rig.camera, player)
 	npc = preload("res://scripts/npcs/living_npc.gd").new()
 	npc.name = "ElderShen"
 	npc.position = Vector3(-5, world.height_at(-5, -7), -7)
@@ -50,26 +38,11 @@ func _ready() -> void:
 	hud.bind(player, npc)
 	hud.world_state = world_state
 	hud.world = world
-	_build_recast_navigation()
+	# Recast is staged for streamed regions; this starter scene has no active
+	# NavigationAgent3D users, so avoid baking the full landscape during boot.
 	player.hud = hud
 	player.npc = npc
 	player.enemy = enemy
-
-
-func _build_recast_navigation() -> void:
-	var region = NavigationRegion3D.new()
-	region.name = "RecastNavigationRegion"
-	var nav = NavigationMesh.new()
-	nav.agent_radius = .42
-	nav.agent_height = 1.85
-	nav.agent_max_slope = 42.0
-	nav.cell_size = .3
-	nav.cell_height = .25
-	nav.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
-	region.navigation_mesh = nav
-	add_child(region)
-	await get_tree().process_frame
-	region.bake_navigation_mesh()
 
 
 func _build_environment() -> void:
@@ -100,12 +73,12 @@ func _build_environment() -> void:
 	environment.adjustment_saturation = 1.06
 	environment.fog_enabled = true
 	environment.fog_light_color = Color(0.60, 0.64, 0.62)
-	environment.fog_density = 0.0035
+	environment.fog_density = 0.0027
 	environment.fog_sky_affect = 0.16
 	environment.fog_depth_begin = 30.0
-	environment.fog_depth_end = 175.0
+	environment.fog_depth_end = 145.0
 	# Restrained bloom catches lantern glass and sunlit water without washing out the scene.
-	environment.glow_enabled = true
+	environment.glow_enabled = false
 	environment.glow_intensity = 0.32
 	environment.glow_strength = 0.55
 	environment.glow_bloom = 0.045
@@ -120,7 +93,7 @@ func _build_environment() -> void:
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.045
 	sun.shadow_normal_bias = 1.6
-	sun.directional_shadow_max_distance = 115.0
+	sun.directional_shadow_max_distance = 68.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.light_angular_distance = 0.7
 	add_child(sun)

@@ -1,8 +1,8 @@
 extends Control
 signal action_down
 signal action_up
-
 @export var caption := "ACTION"
+@export var glyph := "•"
 var finger_id := -1
 var active := false
 
@@ -36,18 +36,31 @@ func _release_action() -> void:
 
 
 func _draw() -> void:
-	var panel_color = Color(0.69, 0.76, 0.83, 0.94) if active else Color(0.055, 0.075, 0.095, 0.78)
-	var text_color = Color(0.035, 0.045, 0.055) if active else Color(0.91, 0.94, 0.97)
-	draw_rect(Rect2(Vector2.ZERO, size), panel_color, true)
-	draw_rect(
-		Rect2(Vector2(1, 1), size - Vector2(2, 2)), Color(0.68, 0.74, 0.80, 0.9), false, 1.5, true
+	var circle_height := size.y - 14.0
+	var center := Vector2(size.x * 0.5, circle_height * 0.5)
+	var radius := minf(size.x, circle_height) * 0.5 - 3.0
+	var fill := Color(0.72, 0.82, 0.92, 0.28 if active else 0.13)
+	var rim := Color(0.94, 0.97, 1.0, 0.68 if active else 0.30)
+	draw_circle(center, radius + 2.0, Color(0.015, 0.025, 0.035, 0.18))
+	draw_circle(center, radius, fill)
+	draw_arc(center, radius, 0.0, TAU, 64, rim, 1.5, true)
+	draw_arc(center, radius - 5.0, 3.8, 5.6, 24, Color(1.0, 1.0, 1.0, 0.14), 1.0, true)
+	var font := ThemeDB.fallback_font
+	draw_string(
+		font,
+		center + Vector2(0, 6),
+		glyph,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		radius * 1.5,
+		19 if radius > 31 else 16,
+		Color(0.96, 0.98, 1.0, 0.94)
 	)
 	draw_string(
-		ThemeDB.fallback_font,
-		Vector2(0, size.y * 0.59),
+		font,
+		Vector2(0, size.y - 2),
 		caption,
 		HORIZONTAL_ALIGNMENT_CENTER,
 		size.x,
-		13,
-		text_color
+		9,
+		Color(0.91, 0.95, 0.98, 0.68)
 	)

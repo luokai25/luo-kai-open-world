@@ -2,6 +2,7 @@ extends Node3D
 ## Authored Spirit Valley landscape with terrain layers, village, paths, river and foliage.
 const SIZE := 160.0
 const RES := 192
+const TERRAIN_COLLISION_BUILDER = preload("res://scripts/world/terrain_collision_builder.gd")
 var terrain_noise := FastNoiseLite.new()
 var detail_noise := FastNoiseLite.new()
 var rng := RandomNumberGenerator.new()
@@ -161,6 +162,7 @@ func _make_ground_texture(kind: int) -> Texture2D:
 
 func _build_terrain() -> void:
 	if _build_terrain3d():
+		TERRAIN_COLLISION_BUILDER.build(self, Callable(self, "height_at"), SIZE)
 		return
 	var vertices := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -284,7 +286,7 @@ func _build_terrain3d() -> bool:
 		material.set("auto_shader_enabled", true)
 		if material.has_method("set_shader_param"):
 			material.call("set_shader_param", "auto_slope", 10.0)
-	terrain.set("collision_radius", 96)
+	terrain.set("collision_radius", 52)
 	terrain.set("collision_shape_size", 16)
 	terrain3d = terrain
 	has_native_terrain = true
@@ -312,7 +314,7 @@ func set_player_camera(camera: Camera3D, player: Node3D) -> void:
 	if has_voxel_terrain and ClassDB.class_exists("VoxelViewer") and voxel_viewer == null:
 		voxel_viewer = ClassDB.instantiate("VoxelViewer") as Node3D
 		voxel_viewer.name = "PlayerVoxelViewer"
-		voxel_viewer.set("view_distance", 112)
+		voxel_viewer.set("view_distance", 64)
 		voxel_viewer.set("requires_collisions", true)
 		voxel_viewer.set("requires_visuals", true)
 		player.add_child(voxel_viewer)
@@ -340,9 +342,9 @@ func _build_voxel_underground() -> void:
 	volume.name = "VoxelUnderground"
 	volume.set("generator", generator)
 	volume.set("mesher", ClassDB.instantiate("VoxelMesherTransvoxel"))
-	volume.set("lod_count", 3)
+	volume.set("lod_count", 2)
 	volume.set("generate_collisions", true)
-	volume.set("collision_lod_count", 2)
+	volume.set("collision_lod_count", 1)
 	volume.position = Vector3(0, -38, 0)
 	add_child(volume)
 	voxel_terrain = volume
@@ -648,7 +650,7 @@ func _build_river() -> void:
 	var vertices = PackedVector3Array()
 	var uvs = PackedVector2Array()
 	var indices = PackedInt32Array()
-	const SEGMENTS := 128
+	const SEGMENTS := 96
 	for i in range(SEGMENTS + 1):
 		var z = -76.0 + float(i) / SEGMENTS * 152.0
 		var center = river_center_x(z)
@@ -673,8 +675,8 @@ func _build_river() -> void:
 	mat.shader = load("res://shaders/river.gdshader")
 	water.material_override = mat
 	add_child(water)
-	for i in range(38):
-		var z = -72.0 + float(i) * 3.9
+	for i in range(24):
+		var z = -72.0 + float(i) * 6.2
 		for side in [-1.0, 1.0]:
 			var x = river_center_x(z) + side * rng.randf_range(5.4, 8.2)
 			var rock = MeshInstance3D.new()
@@ -785,18 +787,18 @@ func _build_foliage() -> void:
 	var trunks = MultiMesh.new()
 	trunks.transform_format = MultiMesh.TRANSFORM_3D
 	trunks.mesh = trunk_mesh
-	trunks.instance_count = 150
+	trunks.instance_count = 100
 	var branches = MultiMesh.new()
 	branches.transform_format = MultiMesh.TRANSFORM_3D
 	branches.mesh = branch_mesh
-	branches.instance_count = 750
+	branches.instance_count = 400
 	var needles = MultiMesh.new()
 	needles.transform_format = MultiMesh.TRANSFORM_3D
 	needles.mesh = needle_mesh
-	needles.instance_count = 3000
+	needles.instance_count = 1600
 	var branch_index = 0
 	var needle_index = 0
-	for i in range(150):
+	for i in range(100):
 		var x = rng.randf_range(-72, 72)
 		var z = rng.randf_range(-72, 72)
 		if abs(x - river_center_x(z)) < 11.0 or Vector2(x + 12, z + 4).length() < 12.0:
@@ -809,8 +811,8 @@ func _build_foliage() -> void:
 				Basis.from_scale(Vector3(size, size, size)), base + Vector3(0, 1.25 * size, 0)
 			)
 		)
-		for b in range(5):
-			var angle = float(b) * TAU / 5.0 + rng.randf_range(-.16, .16)
+		for b in range(4):
+			var angle = float(b) * TAU / 4.0 + rng.randf_range(-.16, .16)
 			var radial = Vector3(cos(angle), .22 + rng.randf_range(0, .28), sin(angle)).normalized()
 			var branch_axis = Vector3.UP.cross(radial).normalized()
 			var branch_basis = Basis(branch_axis, Vector3.UP.angle_to(radial))
@@ -839,7 +841,7 @@ func _build_foliage() -> void:
 	ti.multimesh = trunks
 	ti.material_override = trunk_mat
 	add_child(ti)
-	for i in range(0, 150, 3):
+	for i in range(0, 100, 4):
 		var xform = trunks.get_instance_transform(i)
 		var tree_body = StaticBody3D.new()
 		tree_body.position = xform.origin - Vector3(0, 1.25 * xform.basis.get_scale().y, 0)
@@ -868,10 +870,11 @@ func _build_ground_cover() -> void:
 	var grass_mesh = MultiMesh.new()
 	grass_mesh.transform_format = MultiMesh.TRANSFORM_3D
 	grass_mesh.mesh = blade
-	grass_mesh.instance_count = 1150
+	grass_mesh.instance_count = 520
 	var grass_material = StandardMaterial3D.new()
 	grass_material.albedo_color = Color(0.31, 0.43, 0.20)
-	grass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	grass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	grass_material.alpha_scissor_threshold = 0.42
 	grass_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	grass_material.roughness = 1.0
 	var index = 0
@@ -893,7 +896,7 @@ func _build_ground_cover() -> void:
 	grass_instance.material_override = grass_material
 	add_child(grass_instance)
 	var stone_material = _mat(Color(0.30, 0.31, 0.29), 0.96)
-	for i in range(72):
+	for i in range(48):
 		var x = rng.randf_range(-72.0, 72.0)
 		var z = rng.randf_range(-72.0, 72.0)
 		if abs(x - river_center_x(z)) < 10.0:

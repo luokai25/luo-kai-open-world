@@ -18,6 +18,7 @@ var settlement_activity := 0.7
 var world_threat := 0.12
 var sun: DirectionalLight3D
 var environment: Environment
+var environment_refresh := 0.0
 
 
 func bind(light: DirectionalLight3D, env: Environment) -> void:
@@ -35,6 +36,10 @@ func _process(delta: float) -> void:
 	weather_timer -= delta
 	if weather_timer <= 0.0:
 		_roll_weather()
+	environment_refresh -= delta
+	if environment_refresh > 0.0:
+		return
+	environment_refresh = 0.12
 	var hour = time_minutes / 60.0
 	var daylight = clampf((sin((hour - 6.0) / 24.0 * TAU) + 0.18) * 0.75, 0.06, 1.0)
 	var golden_hour = clampf(1.0 - absf(hour - 7.2) / 2.8, 0.0, 1.0)

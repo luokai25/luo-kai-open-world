@@ -13,6 +13,7 @@ const HIT_STOP_SCALE := 0.08
 @export var coyote_time := 0.12
 @export var attack_damage := 12
 var camera: Camera3D
+var camera_rig: Node3D
 var hud: Node
 var npc: Node3D
 var enemy: Node3D
@@ -36,6 +37,8 @@ var jump_buffer := 0.0
 var coyote_timer := 0.0
 var dodge_burst_time := 0.0
 var last_move_direction := Vector3(0.0, 0.0, -1.0)
+var local_move_velocity := Vector3.ZERO
+var grounded_last_frame := false
 
 
 func _ready() -> void:
@@ -82,24 +85,25 @@ func _physics_process(delta: float) -> void:
 		charge_frames += 1
 		if charge_frames >= FULL_CHARGE_FRAMES:
 			release_attack(true)
-	var input = move_touch.limit_length(1.0)
-	var basis = camera.global_basis if camera else global_basis
-	var forward = -basis.z
-	forward.y = 0
+	var input := move_touch.limit_length(1.0)
+	var basis := camera.global_basis if is_instance_valid(camera) else global_basis
+	var forward := -basis.z
+	forward.y = 0.0
 	forward = forward.normalized()
-	var right = basis.x
-	right.y = 0
+	var right := basis.x
+	right.y = 0.0
 	right = right.normalized()
-	var dir = (right * input.x + forward * input.y).normalized()
-	var speed = sprint_speed if sprint_touch else walk_speed
-	if dir.length_squared() > 0.01:
-		last_move_direction = dir
-	var target_velocity = dir * speed
-	var horizontal = Vector3(velocity.x, 0.0, velocity.z)
-	var acceleration = ground_acceleration if is_on_floor() else air_acceleration
-	if dir.length_squared() < 0.01 and is_on_floor():
+	var direction := (right * input.x + forward * input.y).limit_length(1.0)
+	var moving := direction.length_squared() > 0.012
+	if moving:
+		last_move_direction = direction
+	var speed := sprint_speed if sprint_touch else walk_speed
+	var target_horizontal := direction * speed
+	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
+	var acceleration := ground_acceleration if is_on_floor() else air_acceleration
+	if not moving and is_on_floor():
 		acceleration = ground_deceleration
-	horizontal = horizontal.move_toward(target_velocity, acceleration * delta)
+	horizontal = horizontal.move_toward(target_horizontal, acceleration * delta)
 	if dodge_burst_time > 0.0:
 		dodge_burst_time = maxf(0.0, dodge_burst_time - delta)
 	else:
@@ -108,7 +112,7 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor():
 		coyote_timer = coyote_time
 		if velocity.y < 0.0:
-			velocity.y = 0.0
+			velocity.y = -0.8
 	else:
 		coyote_timer = maxf(0.0, coyote_timer - delta)
 		velocity.y -= gravity * delta
@@ -121,13 +125,17 @@ func _physics_process(delta: float) -> void:
 		velocity.y = jump_velocity
 		jump_buffer = 0.0
 		coyote_timer = 0.0
-	if dir.length() > .1 and has_node("MaleFighterRig"):
-		$MaleFighterRig.rotation.y = lerp_angle(
-			$MaleFighterRig.rotation.y, atan2(dir.x, dir.z), delta * 10.0
+	if moving and has_node("MaleFighterRig"):
+		var model := get_node("MaleFighterRig") as Node3D
+		model.rotation.y = lerp_angle(
+			model.rotation.y, atan2(direction.x, direction.z), delta * 9.5
 		)
+	local_move_velocity = global_basis.inverse() * Vector3(velocity.x, 0.0, velocity.z)
 	if rig_motion:
-		rig_motion.set_motion(Vector2(velocity.x, velocity.z).length() / sprint_speed)
+		var speed_ratio := Vector2(velocity.x, velocity.z).length() / sprint_speed
+		rig_motion.set_motion(speed_ratio, false, local_move_velocity, is_on_floor(), sprint_touch)
 	move_and_slide()
+	grounded_last_frame = is_on_floor()
 
 
 func _effect_parent() -> Node:
@@ -302,16 +310,16 @@ func take_damage(amount: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	var viewport_width = get_viewport().get_visible_rect().size.x
 	if event is InputEventScreenDrag and camera:
-		if event.position.x < viewport_width * 0.42:
+		if event.position.x < viewport_width * 0.43:
 			return
+		_orbit_camera(event.relative)
+	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		_orbit_camera(event.relative)
 
 
 func _orbit_camera(relative: Vector2) -> void:
-	var pivot = camera.get_parent() if camera else null
-	if pivot is Node3D:
-		pivot.rotate_y(-relative.x * 0.0045)
-		pivot.rotation.x = clampf(pivot.rotation.x - relative.y * 0.0035, -0.62, 0.22)
+	if is_instance_valid(camera_rig) and camera_rig.has_method("orbit"):
+		camera_rig.orbit(relative)
 
 
 func _attach_sword(sk: Skeleton3D) -> void:

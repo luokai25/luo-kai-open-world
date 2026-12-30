@@ -12,7 +12,12 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/handheld/orientation=0
 
+[application/run]
+max_fps=60
+
 [physics]
+3d/default_gravity=9.8
+common/physics_ticks_per_second=60
 3d/physics_engine="Jolt Physics"
 
 [editor_plugins]
