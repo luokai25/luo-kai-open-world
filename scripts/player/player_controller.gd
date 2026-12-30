@@ -70,6 +70,10 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("cultivate"): qi+=10; hud.toast("Qi gathered +10") if hud else null
 	move_and_slide()
 
+func _effect_parent() -> Node:
+	var scene=_effect_parent()
+	return scene if scene else get_tree().root
+
 func begin_attack_charge() -> void:
 	if attack_cd>0 or charge_active: return
 	charge_active=true; charge_frames=0
