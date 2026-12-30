@@ -181,6 +181,11 @@ jobs:
     env:
       ANDROID_I_WANT_MY_TCG: yes
     steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          submodules: false
+          fetch-depth: 1
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
