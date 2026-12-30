@@ -118,6 +118,13 @@ func _build_voxel_underground() -> void:
 	add_child(volume)
 	voxel_terrain=volume
 	has_voxel_terrain=true
+	call_deferred("_carve_initial_cavern")
+
+func _carve_initial_cavern() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	carve_underground_sphere(Vector3(0,-19,0),7.0)
+	carve_underground_sphere(Vector3(8,-20,0),4.5)
 
 func carve_underground_sphere(world_position: Vector3, radius: float) -> void:
 	if not voxel_terrain or not voxel_terrain.has_method("get_voxel_tool"): return

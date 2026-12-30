@@ -28,10 +28,12 @@ func run_tests() -> void:
 		var before=enemy.hp
 		player.begin_attack_charge()
 		for frame in range(40): await physics_frame
-		check(not player.charge_active,"charged attack releases at exactly 40 physics frames")
+		check(not player.charge_active and player.last_charge_frames==40,"charged attack releases at exactly 40 physics frames")
 		check(enemy.hp<before-12,"charged sword hit applies powered damage")
+		check(enemy.knockback_velocity.length()>0.0,"charged shockwave applies enemy knockback")
 		check(player.hit_stop_active or Engine.time_scale<1.0,"charged hit starts ten-frame hit-stop")
 		for frame in range(12): await physics_frame
+		check(player.last_hit_stop_frames==10,"hit-stop lasts exactly ten physics frames")
 		check(is_equal_approx(Engine.time_scale,1.0),"hit-stop restores global time scale")
 		var props=get_nodes_in_group("breakable_props")
 		if props.size()>0: props[0].break_apart(Vector3(0,0,-1),20.0)

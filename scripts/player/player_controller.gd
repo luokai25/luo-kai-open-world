@@ -21,6 +21,8 @@ var rig_motion: Node
 var move_touch := Vector2.ZERO
 var charge_active := false
 var charge_frames := 0
+var last_charge_frames := 0
+var last_hit_stop_frames := 0
 var hit_stop_active := false
 var previous_time_scale := 1.0
 
@@ -78,6 +80,7 @@ func release_attack(force_charged := false) -> void:
 	if not charge_active: return
 	var charged=force_charged or charge_frames>=FULL_CHARGE_FRAMES
 	var frames=charge_frames
+	last_charge_frames=frames
 	charge_active=false; charge_frames=0
 	_perform_attack(charged,frames)
 
@@ -123,8 +126,10 @@ func _apply_shockwave_physics() -> void:
 func _run_hit_stop() -> void:
 	if hit_stop_active: return
 	hit_stop_active=true; previous_time_scale=Engine.time_scale; Engine.time_scale=HIT_STOP_SCALE
+	last_hit_stop_frames=0
 	for frame in range(HIT_STOP_FRAMES):
 		await get_tree().physics_frame
+		last_hit_stop_frames+=1
 	Engine.time_scale=previous_time_scale; hit_stop_active=false
 
 func dodge(dir: Vector3) -> void:
