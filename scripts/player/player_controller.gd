@@ -65,8 +65,13 @@ func _ready() -> void:
 		var skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
 		rig_motion = preload("res://scripts/characters/rig_motion.gd").new()
 		add_child(rig_motion)
-		rig_motion.bind(skeleton, false)
-		_attach_sword(skeleton)
+		if skeleton != null:
+			rig_motion.bind(skeleton, false)
+			_attach_sword(skeleton)
+		else:
+			push_warning(
+				"Player GLB loaded without a Skeleton3D; procedural rig motion is disabled."
+			)
 
 
 func _load_rigged(path: String) -> Node3D:

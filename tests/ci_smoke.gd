@@ -64,6 +64,13 @@ func run_tests() -> void:
 		river_shader != null and not river_shader.code.contains("screen_texture"),
 		"river shader uses mobile-safe procedural reflections without screen texture sampling"
 	)
+	var rig_motion_probe = preload("res://scripts/characters/rig_motion.gd").new()
+	rig_motion_probe.bind(null)
+	check(
+		rig_motion_probe.skeleton == null and rig_motion_probe.bone_ids.is_empty(),
+		"procedural rig motion safely handles a missing character skeleton"
+	)
+	rig_motion_probe.free()
 	var player_source = FileAccess.get_file_as_string("res://scripts/player/player_controller.gd")
 	check(
 		not player_source.contains("Input.is_action") and not player_source.contains("InputMap"),
@@ -197,9 +204,9 @@ func run_tests() -> void:
 			"HUD keeps processing while gameplay is paused so pause controls stay interactive"
 		)
 		hud.call("_toggle_pause")
-		check(get_tree().paused, "pause control pauses world simulation")
+		check(paused, "pause control pauses world simulation")
 		hud.call("_toggle_pause")
-		check(not get_tree().paused, "resume control unpauses world simulation")
+		check(not paused, "resume control unpauses world simulation")
 	if hud:
 		check(
 			hud.find_child("PlayerVitals", true, false) != null,

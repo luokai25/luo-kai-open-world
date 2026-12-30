@@ -27,8 +27,6 @@ var performance_visible := false
 
 
 func _ready() -> void:
-	# Keep the HUD interactive while the world is paused so Resume remains usable.
-	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("game_hud")
 	root = Control.new()
 	root.name = "TouchRoot"

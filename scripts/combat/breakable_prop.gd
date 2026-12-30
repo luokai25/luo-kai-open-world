@@ -52,4 +52,6 @@ func break_apart(direction: Vector3, strength: float = 18.0) -> void:
 		)
 		piece.apply_central_impulse(impulse)
 		piece.apply_torque_impulse(Vector3(randf(), randf(), randf()) * strength * .3)
+		var cleanup_timer = get_tree().create_timer(7.0)
+		cleanup_timer.timeout.connect(piece.queue_free)
 	queue_free()

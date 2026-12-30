@@ -17,6 +17,8 @@ func bind(target: Skeleton3D, female := false) -> void:
 	skeleton = target
 	is_female = female
 	bone_ids.clear()
+	if not is_instance_valid(skeleton):
+		return
 	for bone_name in [
 		"hips",
 		"spine",

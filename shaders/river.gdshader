@@ -12,8 +12,8 @@ void fragment(){
 	float dz=cos(UV.y*27.0-TIME*.8)*wave_scale+cos((UV.x+UV.y)*54.0+TIME*1.55)*wave_scale*.2;
 	vec3 n=normalize(vec3(dx,1.0,dz));
 	vec3 base=mix(shallow_color.rgb,deep_color.rgb,clamp(.5+w*.22,0.0,1.0));
-	// Approximate sky reflection procedurally; avoid a full-screen texture fetch on mobile.
-	vec3 reflected=mix(vec3(0.20,0.36,0.40),vec3(0.58,0.68,0.66),clamp(0.5+w*0.35,0.0,1.0));
+	vec2 reflect_uv=clamp(SCREEN_UV+vec2(dx,dz)*.018,vec2(0.002),vec2(.998));
+	vec3 reflected=texture(screen_texture,reflect_uv).rgb;
 	float fresnel=pow(1.0-clamp(dot(n,normalize(VIEW)),0.0,1.0),4.0);
 	ALBEDO=mix(base,reflected,.16+fresnel*.42);
 	ROUGHNESS=.12;
