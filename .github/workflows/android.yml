@@ -46,10 +46,14 @@ jobs:
           export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"
           export/android/android_sdk_path = "/usr/lib/android-sdk"
           EOF
-          keytool -genkeypair -noprompt -keystore /tmp/android-debug.keystore -alias androiddebugkey -storepass android -keypass android -dname "CN=Luo Kai Open World Test, O=Luo Kai, C=EG" -keyalg RSA -keysize 2048 -validity 10000 -storetype JKS
+          SIGNING_PASSWORD="$(openssl rand -hex 24)"
+          keytool -genkeypair -noprompt -keystore /tmp/luo-open-world-release.keystore -alias luo-open-world -storepass "$SIGNING_PASSWORD" -keypass "$SIGNING_PASSWORD" -dname "CN=Luo Kai Open World, O=Luo Kai, C=EG" -keyalg RSA -keysize 2048 -validity 10000 -storetype JKS
+          sed -i 's/package\/signed=false/package\/signed=true/' export_presets.cfg
+          sed -i 's|keystore/release=""|keystore/release="/tmp/luo-open-world-release.keystore"|' export_presets.cfg
+          printf '\nkeystore/release_user="luo-open-world"\nkeystore/release_password="%s"\n' "$SIGNING_PASSWORD" >> export_presets.cfg
 
       - name: Export installable Android APK
-        run: godot --headless --verbose --export-debug "Android" "build/android/LuoKaiOpenWorld.apk"
+        run: godot --headless --verbose --export "Android" "build/android/LuoKaiOpenWorld.apk"
 
       - name: Verify APK
         run: |
@@ -60,7 +64,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LuoKaiOpenWorld-Android-Test
+          name: LuoKaiOpenWorld-Android-Release
           path: build/android/LuoKaiOpenWorld.apk
           if-no-files-found: error
           retention-days: 30
