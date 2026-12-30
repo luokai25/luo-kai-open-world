@@ -188,7 +188,7 @@ jobs:
   android-emulator:
     needs: android-build
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       ANDROID_I_WANT_MY_TCG: yes
     steps:
@@ -211,9 +211,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 1200
-          cores: 4
-          ram-size: 4096M
+          emulator-boot-timeout: 1800
+          cores: 2
+          ram-size: 2048M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: bash scripts/ci/android_emulator_smoke.sh
