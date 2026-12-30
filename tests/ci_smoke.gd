@@ -1,7 +1,20 @@
 extends SceneTree
 var failures := 0
 func _initialize() -> void:
+	_load_native_extensions()
 	call_deferred("run_tests")
+
+func _load_native_extensions() -> void:
+	for extension_path in [
+		"res://addons/terrain_3d/terrain.gdextension",
+		"res://addons/zylann.voxel/voxel.gdextension",
+		"res://addons/effekseer/effekseer.gdextension"
+	]:
+		if FileAccess.file_exists(extension_path):
+			var status=GDExtensionManager.load_extension(extension_path)
+			print("NATIVE_EXTENSION_LOAD path=",extension_path," status=",status)
+		else:
+			print("NATIVE_EXTENSION_NOT_STAGED path=",extension_path)
 func check(ok: bool, label: String) -> void:
 	if ok: print("PASS ",label)
 	else: failures+=1; push_error("FAIL "+label)
