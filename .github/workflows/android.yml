@@ -200,50 +200,7 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: |
-            set -eu
-            APK=build/android/LuoKaiOpenWorld.apk
-            PACKAGE=com.luokai.openworld
-            mkdir -p build/android/emulator-diagnostics
-            adb wait-for-device
-            timeout 180 bash -c 'until adb shell service check package | grep -q found; do sleep 2; done'
-            timeout 180 bash -c 'until adb shell service check activity | grep -q found; do sleep 2; done'
-            adb shell settings put system accelerometer_rotation 0
-            adb shell settings put system user_rotation 1
-            adb shell wm size 1920x1080
-            adb shell getprop ro.product.cpu.abilist > build/android/emulator-diagnostics/emulator-abi-list.txt
-            adb shell getprop ro.dalvik.vm.native.bridge > build/android/emulator-diagnostics/native-bridge.txt
-            adb install -r "$APK"
-            adb shell pm path "$PACKAGE" | tee build/android/emulator-diagnostics/package-path.txt
-            adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1
-            sleep 12
-            adb exec-out screencap -p > build/android/emulator-diagnostics/scene-before-input.png
-            # Exercise the landscape HUD with real Android touchscreen events.
-            adb shell input swipe 113 967 113 900 1400
-            adb shell input swipe 960 500 1210 500 650
-            adb shell input swipe 1659 1014 1659 1014 900
-            adb shell input tap 1742 918
-            adb shell input tap 1741 1015
-            adb shell input swipe 1844 1004 1844 1004 1200
-            sleep 8
-            PID="$(adb shell pidof "$PACKAGE" | tr -d '\r')"
-            test -n "$PID" || { adb logcat -d -v threadtime > build/android/emulator-diagnostics/logcat-full.txt; echo 'Game process exited after gameplay inputs'; exit 1; }
-            echo "ANDROID_EMULATOR_GAME_PID=$PID"
-            adb shell dumpsys activity activities > build/android/emulator-diagnostics/activities.txt
-            adb shell dumpsys meminfo "$PACKAGE" > build/android/emulator-diagnostics/meminfo.txt
-            adb shell dumpsys gfxinfo "$PACKAGE" > build/android/emulator-diagnostics/gfxinfo.txt
-            adb logcat -d -v threadtime > build/android/emulator-diagnostics/logcat-full.txt
-            if grep -E 'FATAL EXCEPTION|Fatal signal|ANR in com\.luokai\.openworld' build/android/emulator-diagnostics/logcat-full.txt; then
-              echo 'Android runtime crash or ANR detected'
-              exit 1
-            fi
-            adb exec-out screencap -p > build/android/emulator-diagnostics/launch-screen.png
-            test -s build/android/emulator-diagnostics/launch-screen.png
-            test -s build/android/emulator-diagnostics/scene-before-input.png
-            echo 'ANDROID_EMULATOR_INSTALL_LAUNCH_PASS'
-            echo 'ANDROID_EMULATOR_GAMEPLAY_TOUCH_SEQUENCE_PASS'
-            echo 'ANDROID_EMULATOR_PROCESS_SURVIVED_AFTER_INPUT'
-            echo 'ANDROID_EMULATOR_RUNTIME_DIAGNOSTICS_CAPTURED'
+          script: bash scripts/ci/android_emulator_smoke.sh
       - name: Upload Android emulator runtime diagnostics
         if: always()
         uses: actions/upload-artifact@v4
