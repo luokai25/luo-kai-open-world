@@ -52,6 +52,23 @@ func run_tests() -> void:
 		check(world.initial_build_complete, "world boot is staged across frames and completes")
 	check(player != null, "player instantiated")
 	check(world != null, "authored Spirit Valley world instantiated")
+	if player:
+		var player_skeleton := player.find_child("Skeleton3D", true, false) as Skeleton3D
+		check(player_skeleton != null, "player GLB contains a live Skeleton3D")
+		if player_skeleton:
+			print("PLAYER_SKELETON_BONE_COUNT=", player_skeleton.get_bone_count())
+			for bone_index in range(player_skeleton.get_bone_count()):
+				print("PLAYER_SKELETON_BONE=", player_skeleton.get_bone_name(bone_index))
+			check(player_skeleton.get_bone_count() >= 13, "player fighter rig has articulated body joints")
+		check(player.rig_motion != null, "player is connected to procedural motion controller")
+		if player.rig_motion:
+			check(player.rig_motion.play_motion("sword_slash_horizontal_01"), "player controller accepts a real sword motion")
+	if npc:
+		var npc_skeleton := npc.find_child("Skeleton3D", true, false) as Skeleton3D
+		check(npc_skeleton != null, "female cultivator NPC contains a live Skeleton3D")
+		if npc_skeleton:
+			print("NPC_SKELETON_BONE_COUNT=", npc_skeleton.get_bone_count())
+			check(npc_skeleton.get_bone_count() >= 13, "female cultivator rig has articulated body joints")
 	var project_settings = FileAccess.get_file_as_string("res://project.godot")
 	check(
 		not project_settings.contains("[input]"),
@@ -66,6 +83,16 @@ func run_tests() -> void:
 	)
 	var motion_catalog = preload("res://scripts/characters/motion_catalog.gd")
 	check(motion_catalog.motion_count() == 400, "400 named character movement variations are registered")
+	var motion_names := motion_catalog.motion_names()
+	check(motion_names.size() == 400, "motion catalogue enumerates all 400 entries")
+	var unique_motion_names := {}
+	var valid_motion_profiles := 0
+	for motion_name in motion_names:
+		unique_motion_names[motion_name] = true
+		if motion_catalog.get_profile(motion_name).size() > 0:
+			valid_motion_profiles += 1
+	check(unique_motion_names.size() == 400, "motion catalogue contains no duplicate names")
+	check(valid_motion_profiles == 400, "all 400 movement profiles resolve successfully")
 	check(motion_catalog.get_profile("sword_heavy_release_01").size() > 0, "cultivation sword heavy release motion resolves")
 	check(motion_catalog.get_profile("cultivate_seated_02").size() > 0, "seated cultivation motion resolves")
 	check(motion_catalog.get_profile("dodge_roll_01").size() > 0, "directional dodge-roll motion resolves")
