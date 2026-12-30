@@ -184,6 +184,9 @@ func _build_village() -> void:
 func _build_river() -> void:
 	var water = MeshInstance3D.new(); var plane=PlaneMesh.new(); plane.size=Vector2(14,150); water.mesh=plane; water.position=Vector3(13,0.2,0); water.rotation.y=0.04
 	var mat=ShaderMaterial.new(); mat.shader=load("res://shaders/river.gdshader"); water.material_override=mat; add_child(water)
+	if ClassDB.class_exists("ReflectionProbe"):
+		var probe=ClassDB.instantiate("ReflectionProbe")
+		probe.set("extents",Vector3(20,8,82)); probe.set("update_mode",0); probe.set("intensity",.8); probe.position=Vector3(13,3,0); add_child(probe)
 	var bankmat=_mat(Color(.24,.25,.20)); for z in range(-70,71,8):
 		for s in [-1,1]:
 			var rock=MeshInstance3D.new(); var mesh=SphereMesh.new(); mesh.radius=1.0; mesh.height=1.3; rock.mesh=mesh; rock.scale=Vector3(1.0,.6,1.6); rock.position=Vector3(13+s*8,height_at(13+s*8,z)+.3,z); rock.material_override=bankmat; add_child(rock)
@@ -194,22 +197,59 @@ func _tree(pos: Vector3, size: float) -> void:
 		var branch=MeshInstance3D.new(); var cone=CylinderMesh.new(); cone.top_radius=0.0; cone.bottom_radius=(1.25-.2*k)*size; cone.height=2.2*size; branch.mesh=cone; branch.position=pos+Vector3(0,(2.0+k*.65)*size,0); branch.material_override=_mat(Color(.10+.02*k,.20+.025*k,.12)); add_child(branch)
 
 func _build_foliage() -> void:
+	# A small number of source meshes are instanced into thousands of branch and needle cards.
 	var trunk_mesh=CylinderMesh.new(); trunk_mesh.top_radius=.13; trunk_mesh.bottom_radius=.23; trunk_mesh.height=2.5
-	var trunk_mat=_mat(Color(.20,.12,.065)); var canopy_mesh=CylinderMesh.new(); canopy_mesh.top_radius=0.0; canopy_mesh.bottom_radius=1.0; canopy_mesh.height=2.2
-	var canopy_mat=_mat(Color(.10,.22,.13))
+	var branch_mesh=CylinderMesh.new(); branch_mesh.top_radius=.025; branch_mesh.bottom_radius=.07; branch_mesh.height=1.55
+	var needle_mesh=PlaneMesh.new(); needle_mesh.size=Vector2(1.15,1.45)
+	var trunk_mat=_mat(Color(.20,.12,.065))
+	var branch_mat=_mat(Color(.17,.105,.055))
+	var needle_mat=StandardMaterial3D.new()
+	needle_mat.albedo_color=Color(.72,.9,.66)
+	needle_mat.albedo_texture=_make_needle_texture()
+	needle_mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	needle_mat.alpha_scissor_threshold=.42
+	needle_mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	needle_mat.roughness=.88
+	needle_mat.subsurf_scatter_enabled=true
+	needle_mat.subsurf_scatter_strength=.42
+	needle_mat.subsurf_scatter_transmittance_color=Color(.36,.58,.24)
 	var trunks=MultiMesh.new(); trunks.transform_format=MultiMesh.TRANSFORM_3D; trunks.mesh=trunk_mesh; trunks.instance_count=150
-	var crowns=MultiMesh.new(); crowns.transform_format=MultiMesh.TRANSFORM_3D; crowns.mesh=canopy_mesh; crowns.instance_count=450
-	var idx=0
+	var branches=MultiMesh.new(); branches.transform_format=MultiMesh.TRANSFORM_3D; branches.mesh=branch_mesh; branches.instance_count=750
+	var needles=MultiMesh.new(); needles.transform_format=MultiMesh.TRANSFORM_3D; needles.mesh=needle_mesh; needles.instance_count=3000
+	var branch_index=0; var needle_index=0
 	for i in range(150):
 		var x=rng.randf_range(-72,72); var z=rng.randf_range(-72,72)
 		if abs(x-13)<11 or Vector2(x+12,z+4).length()<12: x+=18
 		var size=rng.randf_range(.7,1.4); var base=Vector3(x,height_at(x,z),z)
-		trunks.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3.ONE*size),base+Vector3(0,1.25*size,0)))
-		for k in range(3):
-			var radius=(1.25-.2*k)*size; var h=2.2*size; var y=(2.0+k*.65)*size
-			crowns.set_instance_transform(idx,Transform3D(Basis.from_scale(Vector3(radius,size,radius)),base+Vector3(0,y,0))); idx+=1
+		trunks.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3(size,size,size)),base+Vector3(0,1.25*size,0)))
+		for b in range(5):
+			var angle=float(b)*TAU/5.0+rng.randf_range(-.16,.16)
+			var radial=Vector3(cos(angle),.22+rng.randf_range(0,.28),sin(angle)).normalized()
+			var branch_basis=Basis(Vector3.UP,radial)
+			var branch_pos=base+Vector3(0,2.05*size,0)+radial*.62*size
+			branches.set_instance_transform(branch_index,Transform3D(branch_basis.scaled(Vector3(size,size,size)),branch_pos)); branch_index+=1
+			for layer in range(4):
+				var card_angle=angle+float(layer)*PI*.5
+				var card_pos=base+Vector3(cos(card_angle)*(.62+.12*layer)*size,(2.15+.42*layer)*size,sin(card_angle)*(.62+.12*layer)*size)
+				var card_basis=Basis(Vector3.RIGHT,PI*.5).rotated(Vector3.UP,card_angle)
+				needles.set_instance_transform(needle_index,Transform3D(card_basis.scaled(Vector3(size,size,1)),card_pos)); needle_index+=1
 	var ti=MultiMeshInstance3D.new(); ti.multimesh=trunks; ti.material_override=trunk_mat; add_child(ti)
-	var ci=MultiMeshInstance3D.new(); ci.multimesh=crowns; ci.material_override=canopy_mat; add_child(ci)
+	var bi=MultiMeshInstance3D.new(); bi.multimesh=branches; bi.material_override=branch_mat; add_child(bi)
+	var ni=MultiMeshInstance3D.new(); ni.multimesh=needles; ni.material_override=needle_mat; add_child(ni)
+
+func _make_needle_texture() -> Texture2D:
+	var image=Image.create(64,64,false,Image.FORMAT_RGBA8); image.fill(Color(0,0,0,0))
+	for cluster in range(7):
+		var center_x=7+cluster*8
+		for stem in range(3):
+			var sx=center_x+stem*2-2
+			for y in range(12,58):
+				var spread=int((y-12)*.10)
+				for dx in range(-spread,spread+1):
+					var px=clampi(sx+dx,0,63)
+					var shade=randf_range(.72,1.0)
+					image.set_pixel(px,y,Color(.10*shade,.26*shade,.075*shade,1.0))
+	return ImageTexture.create_from_image(image)
 
 func _build_landmarks() -> void:
 	# Broken Spirit Bridge: timber deck, rails and visibly missing middle span.
