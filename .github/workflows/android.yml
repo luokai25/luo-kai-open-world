@@ -12,10 +12,13 @@ permissions:
 jobs:
   android-release:
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
           lfs: true
+          submodules: recursive
+          fetch-depth: 1
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,8 +26,11 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - name: Install Android SDK components
-        run: sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018'
+      - name: Install Android SDK components and native build tools
+        run: |
+          sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018'
+          python3 -m pip install --user scons
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Install Godot 4.6 and export templates
         shell: bash
         run: |
@@ -36,7 +42,63 @@ jobs:
           curl -L --fail -o /tmp/godot/templates.tpz https://github.com/godotengine/godot/releases/download/4.6-stable/Godot_v4.6-stable_export_templates.tpz
           unzip -q /tmp/godot/templates.tpz -d /tmp/godot/templates
           cp /tmp/godot/templates/templates/* "$HOME/.local/share/godot/export_templates/4.6.stable/"
-          ls -lah "$HOME/.local/share/godot/export_templates/4.6.stable"
+      - name: Stage upstream Terrain3D and Voxel Tools Android packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/native/terrain /tmp/native/voxel addons
+          curl -L --fail -o /tmp/native/terrain.zip https://github.com/TokisanGames/Terrain3D/releases/download/v1.1.0-stable/Terrain3D_v1.1.0-stable.zip
+          unzip -q /tmp/native/terrain.zip -d /tmp/native/terrain
+          TERRAIN_ADDON="$(find /tmp/native/terrain -type d -path '*/addons/terrain_3d' -print -quit)"
+          test -n "$TERRAIN_ADDON"
+          cp -a "$TERRAIN_ADDON" addons/terrain_3d
+          curl -L --fail -o /tmp/native/voxel.zip https://github.com/Zylann/godot_voxel/releases/download/v1.7x/GodotVoxelExtension.zip
+          unzip -q /tmp/native/voxel.zip -d /tmp/native/voxel
+          VOXEL_ADDON="$(find /tmp/native/voxel -type d -path '*/addons/zylann.voxel' -print -quit)"
+          test -n "$VOXEL_ADDON"
+          cp -a "$VOXEL_ADDON" addons/zylann.voxel
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path("addons/zylann.voxel/voxel.gdextension")
+          s=p.read_text()
+          root=Path("addons/zylann.voxel/bin")
+          def find_lib(pattern):
+              hits=sorted(root.glob(pattern))
+              if not hits:
+                  raise SystemExit("Missing Voxel Tools native binary: "+pattern)
+              return "res://addons/zylann.voxel/bin/"+hits[0].relative_to(root).as_posix()
+          android=find_lib("**/*android*arm64*.so")
+          linux=find_lib("**/*linux*x86_64*.so")
+          if "[libraries]" not in s: raise SystemExit("Voxel GDExtension has no libraries section")
+          s=s.replace("[libraries]", "[libraries]\nlinux.release.x86_64 = \""+linux+"\"\nandroid.release.arm64 = \""+android+"\"", 1)
+          p.write_text(s)
+          print("Voxel Android:",android)
+          print("Voxel Linux:",linux)
+          PY
+          test -f addons/terrain_3d/bin/libterrain.android.release.arm64.so
+      - name: Build official Effekseer Godot 4 runtime for Linux and Android ARM64
+        shell: bash
+        env:
+          ANDROID_NDK_ROOT: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+        run: |
+          set -euo pipefail
+          cd third_party/EffekseerForGodot4/Dev/Cpp
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("build.py")
+          s=p.read_text()
+          s=s.replace('for arch in ["arm32", "arm64", "x86_32", "x86_64"]:', 'for arch in ["arm64"]:')
+          s=s.replace('for arch in ["x86_32", "x86_64"]:', 'for arch in ["x86_64"]:')
+          p.write_text(s)
+          PY
+          python3 build.py platform=android
+          python3 build.py platform=linux
+          cd ../../..
+          mkdir -p addons
+          cp -a Dev/Godot/addons/effekseer ../../../addons/effekseer
+          test -f ../../../addons/effekseer/bin/android/libeffekseer.arm64.so
+          test -f ../../../addons/effekseer/bin/linux/libeffekseer.x86_64.so
       - name: Configure Android export and signing
         shell: bash
         run: |
@@ -77,14 +139,18 @@ jobs:
           RELEASE_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - name: Restore compressed rigged character assets
         run: gunzip -kf assets/characters/*.glb.gz
-      - name: Validate scripts and gameplay systems
+      - name: Validate landscape, native dependencies and gameplay systems
         run: |
+          set -euo pipefail
+          godot --headless --editor --path . --quit
+          godot --headless --path . --script tests/landscape_config.gd
           for script in scripts/**/*.gd; do godot --headless --path . --check-only --script "$script"; done
           godot --headless --path . --script tests/ci_smoke.gd
       - name: Export signed Android APK
         run: godot --headless --path . --export-release Android build/android/LuoKaiOpenWorld.apk
       - name: Verify APK
         run: |
+          set -euo pipefail
           test -s build/android/LuoKaiOpenWorld.apk
           unzip -t build/android/LuoKaiOpenWorld.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/android/LuoKaiOpenWorld.apk
