@@ -178,6 +178,8 @@ jobs:
     needs: android-build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      ANDROID_I_WANT_MY_TCG: yes
     steps:
       - uses: android-actions/setup-android@v3
         with:
@@ -198,8 +200,6 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          env:
-            ANDROID_I_WANT_MY_TCG: yes
           script: |
             set -euo pipefail
             APK=build/android/LuoKaiOpenWorld.apk
