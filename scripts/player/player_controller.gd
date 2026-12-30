@@ -138,6 +138,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y = jump_velocity
 		jump_buffer = 0.0
 		coyote_timer = 0.0
+		if rig_motion and rig_motion.has_method("play_motion"):
+			rig_motion.play_motion("jump_rising_01", 0.9, 0.38)
 	if moving and has_node("MaleFighterRig"):
 		var model := get_node("MaleFighterRig") as Node3D
 		model.rotation.y = lerp_angle(
@@ -191,6 +193,8 @@ func begin_attack_charge() -> void:
 		return
 	charge_active = true
 	charge_frames = 0
+	if rig_motion and rig_motion.has_method("play_motion"):
+		rig_motion.play_motion("sword_heavy_charge_01", 1.0, 0.72)
 	if hud:
 		hud.toast("Power charge • hold for 40 frames")
 	_spawn_effekseer(
@@ -221,6 +225,8 @@ func _perform_attack(charged: bool, _held_frames: int) -> void:
 		return
 	attack_cd = .72 if charged else .52
 	if rig_motion:
+		if rig_motion.has_method("play_motion"):
+			rig_motion.play_motion("sword_heavy_release_01" if charged else "sword_slash_horizontal_01", 1.0, 0.48)
 		rig_motion.set_motion(0.0, true)
 	var hit = false
 	if (
@@ -315,12 +321,16 @@ func dodge(dir: Vector3) -> void:
 	var burst := direction.normalized() * 12.5
 	velocity.x = burst.x
 	velocity.z = burst.z
+	if rig_motion and rig_motion.has_method("play_motion"):
+		rig_motion.play_motion("dodge_forward_01", 1.0, 0.32)
 	if hud:
 		hud.toast("Dodge")
 
 
 func take_damage(amount: int) -> void:
 	hp = maxi(0, hp - amount)
+	if rig_motion and rig_motion.has_method("play_motion"):
+		rig_motion.play_motion("hit_light_front_01", 0.85, 0.38)
 	if hud:
 		hud.toast("Hit taken • HP %d" % hp)
 
