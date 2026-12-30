@@ -64,6 +64,12 @@ func run_tests() -> void:
 		river_shader != null and not river_shader.code.contains("screen_texture"),
 		"river shader uses mobile-safe procedural reflections without screen texture sampling"
 	)
+	var motion_catalog = preload("res://scripts/characters/motion_catalog.gd")
+	check(motion_catalog.motion_count() == 400, "400 named character movement variations are registered")
+	check(motion_catalog.get_profile("sword_heavy_release_01").size() > 0, "cultivation sword heavy release motion resolves")
+	check(motion_catalog.get_profile("cultivate_seated_02").size() > 0, "seated cultivation motion resolves")
+	check(motion_catalog.get_profile("dodge_roll_01").size() > 0, "directional dodge-roll motion resolves")
+	check(motion_catalog.get_profile("not_a_real_motion").is_empty(), "unknown motion names fail safely")
 	var rig_motion_probe = preload("res://scripts/characters/rig_motion.gd").new()
 	rig_motion_probe.bind(null)
 	check(
