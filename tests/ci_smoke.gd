@@ -141,6 +141,7 @@ func run_tests() -> void:
 		player.move_touch = Vector2(0.0, 1.0)
 		for frame in range(4):
 			await physics_frame
+			await physics_frame
 		print(
 			"MOBILE_MOVE_DIAG position=",
 			player.global_position,
