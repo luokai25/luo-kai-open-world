@@ -6,6 +6,7 @@ var rng := RandomNumberGenerator.new()
 var ground_body: StaticBody3D
 var terrain3d: Node3D
 var voxel_terrain: Node3D
+var voxel_viewer: Node3D
 var has_native_terrain := false
 var has_voxel_terrain := false
 
@@ -91,12 +92,20 @@ func _make_terrain_asset(asset_name: String, low: Color, high: Color) -> Resourc
 	for y in range(32):
 		for x in range(32):
 			var n=randf_range(-.035,.035)
-			image.set_pixel(x,y,low.lerp(high,float(x+y)/62.0).lightened(n))
+			var c=low.lerp(high,float(x+y)/62.0)
+			image.set_pixel(x,y,Color(c.r*(1.0+n),c.g*(1.0+n),c.b*(1.0+n),1.0))
 	asset.set("albedo_texture",ImageTexture.create_from_image(image))
 	asset.set("uv_scale",0.025)
 	return asset
 
 func set_player_camera(camera: Camera3D, player: Node3D) -> void:
+	if has_voxel_terrain and ClassDB.class_exists("VoxelViewer") and voxel_viewer==null:
+		voxel_viewer=ClassDB.instantiate("VoxelViewer") as Node3D
+		voxel_viewer.name="PlayerVoxelViewer"
+		voxel_viewer.set("view_distance",112)
+		voxel_viewer.set("requires_collisions",true)
+		voxel_viewer.set("requires_visuals",true)
+		player.add_child(voxel_viewer)
 	if terrain3d:
 		terrain3d.call("set_camera",camera)
 		terrain3d.set("clipmap_target",player)
@@ -121,8 +130,7 @@ func _build_voxel_underground() -> void:
 	call_deferred("_carve_initial_cavern")
 
 func _carve_initial_cavern() -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
+	for frame in range(30): await get_tree().physics_frame
 	carve_underground_sphere(Vector3(0,-19,0),7.0)
 	carve_underground_sphere(Vector3(8,-20,0),4.5)
 
