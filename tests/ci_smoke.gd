@@ -58,25 +58,63 @@ func run_tests() -> void:
 		not player_source.contains("Input.is_action") and not player_source.contains("InputMap"),
 		"player movement and actions use native touch state only"
 	)
+	var world_environment = main.get_node_or_null("CinematicWorldEnvironment")
+	check(
+		world_environment is WorldEnvironment and world_environment.environment.glow_enabled,
+		"cinematic environment has restrained bloom and procedural sky"
+	)
+	var valley_sun = main.get_node_or_null("ValleySun")
+	check(
+		valley_sun is DirectionalLight3D and valley_sun.shadow_enabled,
+		"valley directional sunlight casts real-time shadows"
+	)
 	var camera_arm = main.get_node_or_null("Player/CameraPivot/CameraSpringArm")
 	check(camera_arm is SpringArm3D, "third-person camera uses a collision-aware spring arm")
 	if world:
-		for texture_path in [
-			"res://assets/materials/cc0/Grass002_albedo_height.png",
-			"res://assets/materials/cc0/Grass002_nrm_roughness.png",
-			"res://assets/materials/cc0/Ground106_albedo_height.png",
-			"res://assets/materials/cc0/Ground106_nrm_roughness.png",
-			"res://assets/materials/cc0/Rock038_albedo_height.png",
-			"res://assets/materials/cc0/Rock038_nrm_roughness.png"
-		]:
-			var packed_texture = load(texture_path) as Texture2D
-			check(
-				packed_texture != null and packed_texture.get_width() == 1024,
-				"1K packed PBR texture imports: " + texture_path.get_file()
-			)
+		var pbr_assets = [
+			"Grass002",
+			"Ground106",
+			"Rock038",
+			"Wood035",
+			"Plaster007",
+			"PavingStones153",
+			"Bricks113A"
+		]
+		for asset_name in pbr_assets:
+			for suffix in ["_albedo_height.png", "_nrm_roughness.png", "_roughness.png"]:
+				var texture_path = "res://assets/materials/cc0/" + asset_name + suffix
+				var packed_texture = load(texture_path) as Texture2D
+				check(
+					packed_texture != null and packed_texture.get_width() == 1024,
+					"1K CC0 PBR map imports: " + asset_name + suffix
+				)
+		var timber_material = (
+			world.call("_pbr_mat", "Wood035", Color.WHITE, 0.84) as StandardMaterial3D
+		)
 		check(
-			world.has_pbr_terrain_materials or not world.has_native_terrain,
-			"Terrain3D uses real albedo-height and normal-roughness material sets"
+			(
+				timber_material != null
+				and timber_material.albedo_texture != null
+				and timber_material.normal_texture != null
+				and timber_material.roughness_texture != null
+			),
+			"architectural PBR material binds albedo, normal and roughness maps"
+		)
+		check(
+			world.get_tree().get_nodes_in_group("settlement_buildings").size() >= 6,
+			"Old Hearth is composed of six authored timber-and-plaster buildings"
+		)
+		check(
+			world.get_tree().get_nodes_in_group("settlement_market_stalls").size() == 2,
+			"village market has two authored stalls"
+		)
+		check(
+			world.get_tree().get_nodes_in_group("settlement_lanterns").size() == 4,
+			"village square has four warm lantern fixtures"
+		)
+		check(
+			world.get_tree().get_nodes_in_group("village_paths").size() >= 5,
+			"settlement roads use medieval paving material"
 		)
 		check(
 			absf(world.river_center_x(-45.0) - world.river_center_x(45.0)) > 0.5,

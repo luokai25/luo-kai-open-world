@@ -12,6 +12,7 @@ var voxel_viewer: Node3D
 var has_native_terrain := false
 var has_voxel_terrain := false
 var has_pbr_terrain_materials := false
+var pbr_material_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -78,6 +79,67 @@ func _mat(color: Color, rough := 0.9, metal := 0.0) -> StandardMaterial3D:
 	m.roughness = rough
 	m.metallic = metal
 	return m
+
+
+func _pbr_mat(asset: String, tint := Color.WHITE, roughness := 0.88) -> StandardMaterial3D:
+	if pbr_material_cache.has(asset):
+		var cached = pbr_material_cache[asset] as StandardMaterial3D
+		var instance = cached.duplicate() as StandardMaterial3D
+		instance.albedo_color = tint
+		instance.roughness = roughness
+		return instance
+	var material = StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.albedo_texture = (
+		load("res://assets/materials/cc0/" + asset + "_albedo_height.png") as Texture2D
+	)
+	material.normal_enabled = true
+	material.normal_texture = (
+		load("res://assets/materials/cc0/" + asset + "_nrm_roughness.png") as Texture2D
+	)
+	material.normal_scale = 0.72
+	material.roughness_texture = (
+		load("res://assets/materials/cc0/" + asset + "_roughness.png") as Texture2D
+	)
+	material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	material.roughness = roughness
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	pbr_material_cache[asset] = material
+	return material.duplicate() as StandardMaterial3D
+
+
+func _visual_box(
+	parent: Node3D, pos: Vector3, size: Vector3, material: Material, rot := 0.0
+) -> MeshInstance3D:
+	var visual = MeshInstance3D.new()
+	var mesh = BoxMesh.new()
+	mesh.size = size
+	visual.mesh = mesh
+	visual.position = pos
+	visual.rotation.y = rot
+	visual.material_override = material
+	parent.add_child(visual)
+	return visual
+
+
+func _make_gable(parent: Node3D, z: float, wall_material: Material, scale: float) -> void:
+	var vertices = PackedVector3Array(
+		[
+			Vector3(-2.5, 2.55, z) * scale,
+			Vector3(2.5, 2.55, z) * scale,
+			Vector3(0.0, 4.0, z) * scale
+		]
+	)
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(.5, 0)])
+	var mesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var visual = MeshInstance3D.new()
+	visual.mesh = mesh
+	visual.material_override = wall_material
+	parent.add_child(visual)
 
 
 func _make_ground_texture(kind: int) -> Texture2D:
@@ -352,78 +414,157 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, color: Color, rot := 0.0)
 	return m
 
 
-func _build_house(pos: Vector3, scale := 1.0) -> void:
-	var h = Node3D.new()
-	h.position = pos
-	add_child(h)
-	var wall = Color(0.43, 0.34, 0.24)
-	var timber = Color(0.13, 0.085, 0.05)
-	var roof = Color(0.16, 0.20, 0.23)
-	_box(h, Vector3(0, 1.3 * scale, 0), Vector3(5, 2.6, 4) * scale, wall)
-	for x in [-2.25, 2.25]:
-		for z in [-1.75, 1.75]:
-			_box(
-				h,
-				Vector3(x * scale, 1.3 * scale, z * scale),
-				Vector3(.22, 2.8, .22) * scale,
+func _build_house(pos: Vector3, scale := 1.0, wall_tint := Color(0.78, 0.70, 0.56)) -> void:
+	var house = Node3D.new()
+	house.name = "MedievalTimberPlasterHouse"
+	house.add_to_group("settlement_buildings")
+	house.position = pos
+	add_child(house)
+	var plaster = _pbr_mat("Plaster007", wall_tint, 0.94)
+	var timber = _pbr_mat("Wood035", Color(0.58, 0.38, 0.22), 0.84)
+	var roof = _pbr_mat("Wood035", Color(0.31, 0.27, 0.23), 0.91)
+	var masonry = _pbr_mat("Bricks113A", Color(0.72, 0.68, 0.60), 0.95)
+	var foundation = _box(
+		house,
+		Vector3(0, 0.30 * scale, 0),
+		Vector3(5.25, 0.60, 4.25) * scale,
+		Color(0.35, 0.33, 0.29)
+	)
+	foundation.material_override = masonry
+	var walls = _box(house, Vector3(0, 1.75 * scale, 0), Vector3(5.0, 2.9, 4.0) * scale, wall_tint)
+	walls.material_override = plaster
+	# Heavy corner posts and horizontal beams form a readable medieval timber frame.
+	for x in [-2.36, 2.36]:
+		for z in [-1.86, 1.86]:
+			_visual_box(
+				house,
+				Vector3(x * scale, 1.78 * scale, z * scale),
+				Vector3(.25, 2.95, .25) * scale,
 				timber
 			)
-	for y in [.35, 2.55]:
-		_box(h, Vector3(0, y * scale, 2.02 * scale), Vector3(4.8, .18, .18) * scale, timber)
-	# visible framed windows and ledges on front and side
+	for y in [0.48, 2.82]:
+		_visual_box(
+			house, Vector3(0, y * scale, 2.04 * scale), Vector3(4.85, .20, .20) * scale, timber
+		)
+		_visual_box(
+			house, Vector3(0, y * scale, -2.04 * scale), Vector3(4.85, .20, .20) * scale, timber
+		)
+	for x in [-2.43, 2.43]:
+		_visual_box(
+			house, Vector3(x * scale, 1.78 * scale, 0), Vector3(.20, 2.95, 3.85) * scale, timber
+		)
+	# Diagonal braces and gable framing give the facade a handcrafted silhouette.
+	for x in [-1.62, 1.62]:
+		var brace = _visual_box(
+			house,
+			Vector3(x * scale, 2.12 * scale, 2.10 * scale),
+			Vector3(.14, 1.15, .16) * scale,
+			timber
+		)
+		brace.rotation.z = -0.62 if x < 0 else 0.62
+	_make_gable(house, 2.03, plaster, scale)
+	_make_gable(house, -2.03, plaster, scale)
+	# Recessed windows with warm emissive glass and real timber shutters.
+	var glass = StandardMaterial3D.new()
+	glass.albedo_color = Color(0.95, 0.48, 0.17)
+	glass.emission_enabled = true
+	glass.emission = Color(1.0, 0.38, 0.10)
+	glass.emission_energy_multiplier = 0.55
+	glass.roughness = 0.3
 	for x in [-1.35, 1.35]:
-		_box(
-			h,
-			Vector3(x * scale, 1.65 * scale, 2.08 * scale),
-			Vector3(.82, .9, .10) * scale,
-			Color(.08, .12, .15)
+		_visual_box(
+			house,
+			Vector3(x * scale, 1.92 * scale, 2.075 * scale),
+			Vector3(.70, .78, .055) * scale,
+			glass
 		)
-		_box(
-			h,
-			Vector3(x * scale, 1.65 * scale, 2.16 * scale),
-			Vector3(.08, 1.02, .08) * scale,
+		for dx in [-0.39, 0.39]:
+			_visual_box(
+				house,
+				Vector3((x + dx) * scale, 1.92 * scale, 2.13 * scale),
+				Vector3(.10, .98, .14) * scale,
+				timber
+			)
+		_visual_box(
+			house,
+			Vector3(x * scale, 1.92 * scale, 2.13 * scale),
+			Vector3(.84, .10, .14) * scale,
 			timber
 		)
-		_box(
-			h, Vector3(x * scale, 1.65 * scale, 2.16 * scale), Vector3(.9, .08, .08) * scale, timber
-		)
-		_box(
-			h,
-			Vector3(x * scale, 1.12 * scale, 2.24 * scale),
-			Vector3(1.05, .12, .34) * scale,
+		_visual_box(
+			house,
+			Vector3(x * scale, 1.47 * scale, 2.17 * scale),
+			Vector3(1.02, .13, .32) * scale,
 			timber
 		)
-	_box(
-		h,
-		Vector3(0, 1.0 * scale, 2.1 * scale),
-		Vector3(.85, 1.9, .12) * scale,
-		Color(.10, .075, .05)
+	# Recessed plank door, iron latch and projecting stone lintel.
+	_visual_box(
+		house, Vector3(0, 1.13 * scale, 2.085 * scale), Vector3(.94, 2.08, .10) * scale, timber
 	)
-	# pitched roof ridge, two roof planes and overhanging eaves
-	var r1 = _box(h, Vector3(0, 3.15 * scale, 0), Vector3(5.8, .20, 2.95) * scale, roof)
-	r1.rotation.z = -0.48
-	var r2 = _box(h, Vector3(0, 3.15 * scale, 0), Vector3(5.8, .20, 2.95) * scale, roof)
-	r2.rotation.z = 0.48
-	_box(h, Vector3(0, 4.05 * scale, 0), Vector3(5.9, .22, .25) * scale, timber)
+	var iron = _mat(Color(0.20, 0.22, 0.23), 0.38, 0.72)
+	_visual_box(
+		house,
+		Vector3(.30 * scale, 1.08 * scale, 2.17 * scale),
+		Vector3(.07, .07, .055) * scale,
+		iron
+	)
+	_visual_box(
+		house, Vector3(0, 2.28 * scale, 2.16 * scale), Vector3(1.18, .18, .30) * scale, masonry
+	)
+	# Two sloped roof planes, overhanging eaves and a ridge cap.
+	var roof_left = _box(
+		house,
+		Vector3(-1.28 * scale, 3.34 * scale, 0),
+		Vector3(3.35, .22, 4.72) * scale,
+		Color(0.31, 0.27, 0.23)
+	)
+	roof_left.rotation.z = -0.48
+	roof_left.material_override = roof
+	var roof_right = _box(
+		house,
+		Vector3(1.28 * scale, 3.34 * scale, 0),
+		Vector3(3.35, .22, 4.72) * scale,
+		Color(0.31, 0.27, 0.23)
+	)
+	roof_right.rotation.z = 0.48
+	roof_right.material_override = roof
+	_visual_box(house, Vector3(0, 4.10 * scale, 0), Vector3(.28, .24, 4.90) * scale, timber)
+	# Masonry chimney with a dark flue and cap stones.
+	var chimney = _box(
+		house,
+		Vector3(1.62 * scale, 4.00 * scale, -0.82 * scale),
+		Vector3(.72, 1.55, .76) * scale,
+		Color(0.48, 0.40, 0.33)
+	)
+	chimney.material_override = masonry
+	_visual_box(
+		house,
+		Vector3(1.62 * scale, 4.82 * scale, -0.82 * scale),
+		Vector3(.88, .16, .92) * scale,
+		masonry
+	)
 
 
 func _build_village() -> void:
-	for p in [
-		Vector3(-12, height_at(-12, -9), -9),
-		Vector3(-21, height_at(-21, -1), -1),
-		Vector3(-9, height_at(-9, 7), 7),
-		Vector3(0, height_at(0, -18), -18)
-	]:
-		_build_house(p, 1.0)
-	# village square, well, fence, road markers
-	_box(
-		self, Vector3(-12, height_at(-12, -4) + .08, -4), Vector3(12, .12, 9), Color(.30, .25, .19)
+	_build_house(Vector3(-12, height_at(-12, -9), -9), 1.0, Color(0.78, 0.69, 0.54))
+	_build_house(Vector3(-21, height_at(-21, -1), -1), 0.88, Color(0.68, 0.70, 0.64))
+	_build_house(Vector3(-9, height_at(-9, 7), 7), 0.92, Color(0.77, 0.64, 0.48))
+	_build_house(Vector3(0, height_at(0, -18), -18), 1.08, Color(0.70, 0.66, 0.56))
+	_build_house(Vector3(-25, height_at(-25, -12), -12), 0.78, Color(0.72, 0.72, 0.62))
+	_build_house(Vector3(-2, height_at(-2, 12), 12), 0.82, Color(0.78, 0.67, 0.52))
+	# Broad cobbled market square and a stone-lined village well.
+	var square = _box(
+		self,
+		Vector3(-12, height_at(-12, -4) + .08, -4),
+		Vector3(12, .12, 9),
+		Color(0.30, 0.25, 0.19)
 	)
+	square.material_override = _pbr_mat("PavingStones153", Color(0.82, 0.79, 0.70), 0.96)
 	var well = CSGCylinder3D.new()
 	well.radius = 1.0
 	well.height = 1.0
 	well.position = Vector3(-12, height_at(-12, -4) + .6, -4)
-	well.material = _mat(Color(.30, .32, .31))
+	well.material = _pbr_mat("Bricks113A", Color(0.78, 0.76, 0.68), 0.95)
 	add_child(well)
 	var well_body = StaticBody3D.new()
 	well_body.position = well.position
@@ -435,18 +576,72 @@ func _build_village() -> void:
 	well_col.shape = well_shape
 	well_body.add_child(well_col)
 	for i in range(8):
-		var a = float(i) * TAU / 8.0
+		var angle = float(i) * TAU / 8.0
 		_box(
 			self,
 			Vector3(
-				-12 + cos(a) * 3.5,
-				height_at(-12 + cos(a) * 3.5, -4 + sin(a) * 3.5) + .6,
-				-4 + sin(a) * 3.5
+				-12 + cos(angle) * 3.5,
+				height_at(-12 + cos(angle) * 3.5, -4 + sin(angle) * 3.5) + .6,
+				-4 + sin(angle) * 3.5
 			),
 			Vector3(.16, 1.2, .16),
 			Color(.20, .13, .08),
-			-a
+			-angle
 		)
+	# Market stalls: timber frames, plank counters and striped canvas canopies.
+	for stall_index in range(2):
+		var stall = Node3D.new()
+		stall.name = "MarketStall_%d" % stall_index
+		stall.add_to_group("settlement_market_stalls")
+		stall.position = Vector3(
+			-17.0 + stall_index * 7.0, height_at(-17.0 + stall_index * 7.0, -5.0) + .1, -5.0
+		)
+		add_child(stall)
+		var canvas = _mat(
+			Color(0.54, 0.22, 0.15) if stall_index == 0 else Color(0.72, 0.62, 0.40), 0.98
+		)
+		for x in [-1.65, 1.65]:
+			for z in [-1.05, 1.05]:
+				_visual_box(
+					stall,
+					Vector3(x, 1.30, z),
+					Vector3(.12, 2.6, .12),
+					_pbr_mat("Wood035", Color(.52, .34, .20))
+				)
+		_visual_box(stall, Vector3(0, 1.18, 0), Vector3(3.5, .22, 2.3), canvas)
+		var counter = _box(
+			stall, Vector3(0, .62, 1.25), Vector3(3.2, .95, .62), Color(.35, .22, .12)
+		)
+		counter.material_override = _pbr_mat("Wood035", Color(.58, .39, .24))
+	# Four warm lanterns establish a readable settlement focal point at dusk.
+	for lamp_pos in [
+		Vector3(-18, 0, -4), Vector3(-6, 0, -4), Vector3(-12, 0, -12), Vector3(-12, 0, 4)
+	]:
+		var lamp = Node3D.new()
+		lamp.name = "WarmVillageLantern"
+		lamp.add_to_group("settlement_lanterns")
+		lamp.position = Vector3(lamp_pos.x, height_at(lamp_pos.x, lamp_pos.z), lamp_pos.z)
+		add_child(lamp)
+		_visual_box(
+			lamp,
+			Vector3(0, 1.55, 0),
+			Vector3(.13, 3.1, .13),
+			_pbr_mat("Wood035", Color(.32, .20, .12))
+		)
+		_visual_box(lamp, Vector3(0, 3.15, 0), Vector3(.55, .12, .55), _mat(Color(.16, .13, .09)))
+		var lantern_glass = StandardMaterial3D.new()
+		lantern_glass.albedo_color = Color(1.0, .48, .16)
+		lantern_glass.emission_enabled = true
+		lantern_glass.emission = Color(1.0, .30, .07)
+		lantern_glass.emission_energy_multiplier = 2.0
+		_visual_box(lamp, Vector3(0, 2.83, 0), Vector3(.32, .48, .32), lantern_glass)
+		var light = OmniLight3D.new()
+		light.position.y = 2.83
+		light.light_color = Color(1.0, .57, .29)
+		light.light_energy = 0.72
+		light.omni_range = 8.5
+		light.shadow_enabled = false
+		lamp.add_child(light)
 
 
 func _build_river() -> void:
@@ -534,8 +729,10 @@ func _build_paths() -> void:
 		var mesh = ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var trail = MeshInstance3D.new()
+		trail.name = "PavedVillageRoad"
+		trail.add_to_group("village_paths")
 		trail.mesh = mesh
-		trail.material_override = _mat(Color(0.27, 0.20, 0.12), 1.0)
+		trail.material_override = _pbr_mat("PavingStones153", Color(0.78, 0.72, 0.60), 0.98)
 		add_child(trail)
 
 
