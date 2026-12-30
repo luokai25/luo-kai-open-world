@@ -29,8 +29,8 @@ jobs:
       - name: Install Android SDK components and native build tools
         run: |
           sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018'
-          python3 -m pip install --user scons
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          sudo apt-get update
+          sudo apt-get install -y build-essential scons
       - name: Install Godot 4.6 and export templates
         shell: bash
         run: |
@@ -83,6 +83,7 @@ jobs:
           ANDROID_NDK_ROOT: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: |
           set -euo pipefail
+          export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/27.2.12479018"
           cd third_party/EffekseerForGodot4/Dev/Cpp
           python3 - <<'PY'
           from pathlib import Path
@@ -95,10 +96,10 @@ jobs:
           python3 build.py platform=android
           python3 build.py platform=linux
           cd ../../..
-          mkdir -p addons
-          cp -a Dev/Godot/addons/effekseer ../../../addons/effekseer
-          test -f ../../../addons/effekseer/bin/android/libeffekseer.arm64.so
-          test -f ../../../addons/effekseer/bin/linux/libeffekseer.x86_64.so
+          mkdir -p ../addons
+          cp -a EffekseerForGodot4/Dev/Godot/addons/effekseer ../addons/effekseer
+          test -f ../addons/effekseer/bin/android/libeffekseer.arm64.so
+          test -f ../addons/effekseer/bin/linux/libeffekseer.x86_64.so
       - name: Configure Android export and signing
         shell: bash
         run: |
