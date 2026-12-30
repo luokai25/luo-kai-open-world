@@ -24,8 +24,12 @@ func run_tests() -> void:
 	check(psk!=null and psk.get_bone_count()==14,"male fighter has 14-bone skin")
 	check(nsk!=null and nsk.get_bone_count()==14,"female fighter has 14-bone skin")
 	if player and enemy:
+		# Align the test with a completed physics tick so exactly 40 subsequent
+		# physics ticks are observed by both the test and the player's charge loop.
+		await physics_frame
 		enemy.set_physics_process(false)
 		player.enemy=enemy
+		player.attack_cd=0.0
 		enemy.global_position=player.global_position+Vector3(0,0,-2)
 		var before=enemy.hp
 		player.begin_attack_charge()
