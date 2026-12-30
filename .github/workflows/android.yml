@@ -93,6 +93,9 @@ jobs:
           cd third_party/EffekseerForGodot4/Dev/Cpp
           python3 - <<'PY'
           from pathlib import Path
+          android_tool=Path("godot-cpp/tools/android.py")
+          android_text=android_tool.read_text()
+          android_tool.write_text(android_text.replace('"28.1.13356709"', '"27.2.12479018"'))
           p=Path("build.py")
           s=p.read_text()
           s=s.replace('for arch in ["arm32", "arm64", "x86_32", "x86_64"]:', 'for arch in ["arm64"]:')
