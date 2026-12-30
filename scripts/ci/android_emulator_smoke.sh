@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APK="build/android/LuoKaiOpenWorld.apk"
+PACKAGE="com.luokai.openworld"
+DIAG="build/android/emulator-diagnostics"
+
+test -s "$APK"
+mkdir -p "$DIAG"
+adb wait-for-device
+timeout 180 bash -c 'until adb shell service check package | grep -q found; do sleep 2; done'
+timeout 180 bash -c 'until adb shell service check activity | grep -q found; do sleep 2; done'
+
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+adb shell wm size 1920x1080
+adb shell getprop ro.product.cpu.abilist > "$DIAG/emulator-abi-list.txt"
+adb shell getprop ro.dalvik.vm.native.bridge > "$DIAG/native-bridge.txt"
+adb install -r "$APK"
+adb shell pm path "$PACKAGE" | tee "$DIAG/package-path.txt"
+adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1
+sleep 12
+adb exec-out screencap -p > "$DIAG/scene-before-input.png"
+
+# Real Android touch events exercise the landscape joystick and action HUD.
+adb shell input swipe 113 967 113 900 1400
+adb shell input swipe 960 500 1210 500 650
+adb shell input swipe 1659 1014 1659 1014 900
+adb shell input tap 1742 918
+adb shell input tap 1741 1015
+adb shell input swipe 1844 1004 1844 1004 1200
+sleep 8
+
+PID="$(adb shell pidof "$PACKAGE" | tr -d '\r')"
+if [[ -z "$PID" ]]; then
+  adb logcat -d -v threadtime > "$DIAG/logcat-full.txt"
+  echo "Game process exited after gameplay inputs" >&2
+  exit 1
+fi
+
+echo "ANDROID_EMULATOR_GAME_PID=$PID"
+adb shell dumpsys activity activities > "$DIAG/activities.txt"
+adb shell dumpsys meminfo "$PACKAGE" > "$DIAG/meminfo.txt"
+adb shell dumpsys gfxinfo "$PACKAGE" > "$DIAG/gfxinfo.txt"
+adb logcat -d -v threadtime > "$DIAG/logcat-full.txt"
+
+if grep -E 'FATAL EXCEPTION|Fatal signal|ANR in com\.luokai\.openworld' "$DIAG/logcat-full.txt"; then
+  echo "Android runtime crash or ANR detected" >&2
+  exit 1
+fi
+
+adb exec-out screencap -p > "$DIAG/launch-screen.png"
+test -s "$DIAG/launch-screen.png"
+test -s "$DIAG/scene-before-input.png"
+echo "ANDROID_EMULATOR_INSTALL_LAUNCH_PASS"
+echo "ANDROID_EMULATOR_GAMEPLAY_TOUCH_SEQUENCE_PASS"
+echo "ANDROID_EMULATOR_PROCESS_SURVIVED_AFTER_INPUT"
+echo "ANDROID_EMULATOR_RUNTIME_DIAGNOSTICS_CAPTURED"
