@@ -188,7 +188,7 @@ jobs:
         with:
           name: LuoKaiOpenWorld-Android-Release
           path: build/android
-      - name: Boot native ARM64 Android emulator and exercise gameplay
+      - name: Boot API 35 emulator and exercise ARM64 gameplay via ABI translation
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -201,7 +201,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: |
-            set -euo pipefail
+            set -eu
             APK=build/android/LuoKaiOpenWorld.apk
             PACKAGE=com.luokai.openworld
             mkdir -p build/android/emulator-diagnostics
