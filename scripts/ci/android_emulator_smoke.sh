@@ -18,15 +18,24 @@ adb shell getprop ro.product.cpu.abilist > "$DIAG/emulator-abi-list.txt"
 adb shell getprop ro.dalvik.vm.native.bridge > "$DIAG/native-bridge.txt"
 adb install -r "$APK"
 adb shell pm path "$PACKAGE" | tee "$DIAG/package-path.txt"
+adb logcat -c
 adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1
 # First-run GL import and the initial world build can be slow under the
 # emulator's SwiftShader renderer. Do not send gameplay input while Android
 # is still displaying the launcher or an application-not-responding dialog.
-timeout 180 bash -c '
+if ! timeout 300 bash -c '
   until adb logcat -d -s ActivityTaskManager:I | grep -q "Displayed com.luokai.openworld"; do
     sleep 3
   done
-'
+'; then
+  echo "Game activity was not displayed within 300 seconds; collecting startup diagnostics." >&2
+  adb logcat -d -v threadtime > "$DIAG/startup-timeout-logcat.txt" || true
+  adb shell dumpsys activity activities > "$DIAG/startup-timeout-activities.txt" 2>&1 || true
+  adb shell dumpsys meminfo "$PACKAGE" > "$DIAG/startup-timeout-meminfo.txt" 2>&1 || true
+  adb exec-out screencap -p > "$DIAG/startup-timeout-screen.png" || true
+  grep -E 'Godot|com.luokai.openworld|SceneShader|ERROR|FATAL|ANR' "$DIAG/startup-timeout-logcat.txt" | tail -n 250 || true
+  exit 1
+fi
 sleep 5
 adb exec-out screencap -p > "$DIAG/scene-before-input.png"
 
