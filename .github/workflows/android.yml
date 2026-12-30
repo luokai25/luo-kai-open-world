@@ -21,8 +21,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
-          submodules: recursive
+          submodules: false
           fetch-depth: 1
+      - name: Clone pinned engine source repositories
+        run: git submodule update --init --depth=1 -- third_party/JoltPhysics third_party/Terrain3D third_party/EffekseerForGodot4 third_party/godot_voxel third_party/recastnavigation
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
