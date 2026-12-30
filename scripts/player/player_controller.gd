@@ -72,7 +72,9 @@ func _physics_process(delta: float) -> void:
 
 func _effect_parent() -> Node:
 	var scene=get_tree().current_scene
-	return scene if scene else get_tree().root
+	if scene: return scene
+	var parent=get_parent()
+	return parent if parent else get_tree().root
 
 func begin_attack_charge() -> void:
 	if attack_cd>0 or charge_active: return
