@@ -144,8 +144,8 @@ jobs:
         run: |
           set -euo pipefail
           godot --headless --path . --script tests/landscape_config.gd
-          for script in scripts/**/*.gd; do godot --headless --path . --check-only --script "$script"; done
-          godot --headless --path . --script tests/ci_smoke.gd
+          while IFS= read -r -d '' script; do godot --headless --path . --check-only --script "$script"; done < <(find scripts -type f -name '*.gd' -print0)
+          LUO_REQUIRE_NATIVE_EXTENSIONS=1 godot --headless --path . --script tests/ci_smoke.gd
       - name: Export signed Android APK
         run: godot --headless --path . --export-release Android build/android/LuoKaiOpenWorld.apk
       - name: Verify APK
