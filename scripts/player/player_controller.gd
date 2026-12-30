@@ -4,6 +4,9 @@ extends CharacterBody3D
 @export var jump_velocity := 5.2
 @export var gravity := 18.0
 @export var attack_damage := 12
+const FULL_CHARGE_FRAMES := 40
+const HIT_STOP_FRAMES := 10
+const HIT_STOP_SCALE := 0.08
 var camera: Camera3D
 var hud: Node
 var npc: Node3D
@@ -16,8 +19,10 @@ var dodge_cd := 0.0
 var inventory: Array[String] = ["Worn Sword", "Qi Stone"]
 var rig_motion: Node
 var move_touch := Vector2.ZERO
-var look_touch := Vector2.ZERO
-var _last_look := Vector2.ZERO
+var charge_active := false
+var charge_frames := 0
+var hit_stop_active := false
+var previous_time_scale := 1.0
 
 func _ready() -> void:
 	add_to_group("player")
@@ -42,6 +47,11 @@ func _bind_key(action: String, code: int) -> void:
 
 func _physics_process(delta: float) -> void:
 	attack_cd=maxf(0,attack_cd-delta); dodge_cd=maxf(0,dodge_cd-delta)
+	if Input.is_action_just_pressed("attack"): begin_attack_charge()
+	if charge_active:
+		charge_frames+=1
+		if charge_frames>=FULL_CHARGE_FRAMES: release_attack(true)
+	if Input.is_action_just_released("attack"): release_attack()
 	var input=Vector2(Input.get_action_strength("move_right")-Input.get_action_strength("move_left"),Input.get_action_strength("move_back")-Input.get_action_strength("move_forward")) + move_touch
 	input=input.limit_length(1.0)
 	var basis= camera.global_basis if camera else global_basis
@@ -51,23 +61,67 @@ func _physics_process(delta: float) -> void:
 	velocity.x=dir.x*speed; velocity.z=dir.z*speed
 	if not is_on_floor(): velocity.y-=gravity*delta
 	elif Input.is_action_just_pressed("jump"): velocity.y=jump_velocity
-	if dir.length()>.1: $MaleFighterRig.rotation.y=lerp_angle($MaleFighterRig.rotation.y,atan2(dir.x,dir.z),delta*10.0)
+	if dir.length()>.1 and has_node("MaleFighterRig"): $MaleFighterRig.rotation.y=lerp_angle($MaleFighterRig.rotation.y,atan2(dir.x,dir.z),delta*10.0)
 	if rig_motion: rig_motion.set_motion(Vector2(velocity.x,velocity.z).length()/sprint_speed)
-	if Input.is_action_just_pressed("attack"): attack()
 	if Input.is_action_just_pressed("dodge"): dodge(dir)
 	if Input.is_action_just_pressed("interact") and npc: npc.interact(self)
 	if Input.is_action_just_pressed("cultivate"): qi+=10; hud.toast("Qi gathered +10") if hud else null
 	move_and_slide()
 
+func begin_attack_charge() -> void:
+	if attack_cd>0 or charge_active: return
+	charge_active=true; charge_frames=0
+	if hud: hud.toast("Power charge • hold for 40 frames")
+
+func release_attack(force_charged := false) -> void:
+	if not charge_active: return
+	var charged=force_charged or charge_frames>=FULL_CHARGE_FRAMES
+	var frames=charge_frames
+	charge_active=false; charge_frames=0
+	_perform_attack(charged,frames)
+
 func attack() -> void:
-	if rig_motion: rig_motion.set_motion(0.0,true)
+	# Compatibility entry point for scripted/light attacks.
+	_perform_attack(false,0)
+
+func _perform_attack(charged: bool, held_frames: int) -> void:
 	if attack_cd>0: return
-	attack_cd=.55
-	if enemy and global_position.distance_to(enemy.global_position)<3.2:
-		enemy.take_damage(attack_damage+body_power*2); qi+=5
-		if hud: hud.toast("Strike landed • Qi +5")
+	attack_cd=.72 if charged else .52
+	if rig_motion: rig_motion.set_motion(0.0,true)
+	var hit=false
+	if enemy and is_instance_valid(enemy) and global_position.distance_to(enemy.global_position)<(5.2 if charged else 3.2):
+		var damage=attack_damage+body_power*2+(34 if charged else 0)
+		enemy.take_damage(damage)
+		var direction=(enemy.global_position-global_position).normalized()
+		if enemy.has_method("apply_knockback"): enemy.apply_knockback(direction,15.0 if charged else 3.5)
+		qi+=8 if charged else 5
+		hit=true
+		if charged: _spawn_shockwave(enemy.global_position)
+		if hud: hud.toast(("POWER STRIKE • %d damage • Qi +8" % damage) if charged else "Strike landed • Qi +5")
 	else:
-		if hud: hud.toast("Blade strike")
+		if hud: hud.toast("Charged strike missed" if charged else "Blade strike")
+	if charged and hit: _run_hit_stop()
+	if charged: _apply_shockwave_physics()
+
+func _spawn_shockwave(at_position: Vector3) -> void:
+	var ring=Node3D.new(); ring.set_script(preload("res://scripts/combat/shockwave_visual.gd"))
+	get_tree().current_scene.add_child(ring); ring.global_position=at_position+Vector3(0,.15,0)
+
+func _apply_shockwave_physics() -> void:
+	var center=global_position+(-global_basis.z*2.0)+Vector3(0,.8,0)
+	for body in get_tree().get_nodes_in_group("shockwave_physics"):
+		if body is RigidBody3D and is_instance_valid(body) and body.global_position.distance_to(center)<7.0:
+			var direction=(body.global_position-center).normalized()+Vector3.UP*.35
+			body.apply_central_impulse(direction.normalized()*18.0)
+		elif body.has_method("break_apart") and body.global_position.distance_to(center)<6.5:
+			body.break_apart((body.global_position-center).normalized(),22.0)
+
+func _run_hit_stop() -> void:
+	if hit_stop_active: return
+	hit_stop_active=true; previous_time_scale=Engine.time_scale; Engine.time_scale=HIT_STOP_SCALE
+	for frame in range(HIT_STOP_FRAMES):
+		await get_tree().physics_frame
+	Engine.time_scale=previous_time_scale; hit_stop_active=false
 
 func dodge(dir: Vector3) -> void:
 	if dodge_cd>0: return
@@ -91,3 +145,6 @@ func _attach_sword(sk: Skeleton3D) -> void:
 	var blade=MeshInstance3D.new(); var bm=BoxMesh.new(); bm.size=Vector3(.055,.62,.10); blade.mesh=bm; blade.position=Vector3(.02,-.34,.02)
 	var steel=StandardMaterial3D.new(); steel.albedo_color=Color(.52,.61,.68); steel.metallic=.85; steel.roughness=.22; blade.material_override=steel; grip.add_child(blade)
 	var guard=MeshInstance3D.new(); var gm=BoxMesh.new(); gm.size=Vector3(.25,.045,.10); guard.mesh=gm; guard.position=Vector3(.02,-.05,.02); var gold=StandardMaterial3D.new(); gold.albedo_color=Color(.62,.40,.14); gold.metallic=.75; guard.material_override=gold; grip.add_child(guard)
+
+func _exit_tree() -> void:
+	if hit_stop_active: Engine.time_scale=previous_time_scale
