@@ -147,6 +147,17 @@ jobs:
           RELEASE_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           RELEASE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           RELEASE_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Download CC0 humanoid animation starter library
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets/animations/kinemiq_cc0 /tmp/kinemiq
+          curl -L --fail --retry 3 -o /tmp/kinemiq/animations.zip https://huggingface.co/datasets/Kinemiq/free-game-animations/resolve/main/KinemIQ_Free_Animations_CC0_GLB.zip
+          unzip -q /tmp/kinemiq/animations.zip -d assets/animations/kinemiq_cc0
+          CLIP_COUNT="$(find assets/animations/kinemiq_cc0 -type f \( -iname '*.glb' -o -iname '*.gltf' \) | wc -l)"
+          echo "Imported CC0 GLB/glTF files: $CLIP_COUNT"
+          test "$CLIP_COUNT" -ge 1
+          du -sh assets/animations/kinemiq_cc0
       - name: Restore compressed rigged character assets
         run: gunzip -kf assets/characters/*.glb.gz
       - name: Import project resources with native extensions enabled
