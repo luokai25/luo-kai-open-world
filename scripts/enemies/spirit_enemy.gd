@@ -1,6 +1,7 @@
 extends CharacterBody3D
 
-## Mobile-friendly spirit combatant with readable locomotion, impact feedback and physical knockback.
+## Mobile-friendly spirit combatant with readable locomotion and impact feedback.
+## Knockback is integrated into the CharacterBody3D physics velocity.
 var hp := 45
 var speed := 2.7
 var target: Node3D
@@ -17,6 +18,7 @@ var spirit_light: OmniLight3D
 var base_light_energy := 1.4
 var base_color := Color(0.15, 0.48, 0.43)
 var base_emission := Color(0.04, 0.35, 0.27)
+
 
 func _ready() -> void:
 	add_to_group("enemies")
@@ -55,6 +57,7 @@ func _ready() -> void:
 	navigation_agent.radius = 0.5
 	add_child(navigation_agent)
 
+
 func _physics_process(delta: float) -> void:
 	if dead:
 		return
@@ -74,14 +77,21 @@ func _physics_process(delta: float) -> void:
 			repath_timer = 0.35
 
 		var next_position := target.global_position
-		if navigation_agent.get_navigation_map().is_valid() and not navigation_agent.is_navigation_finished():
+		if (
+			navigation_agent.get_navigation_map().is_valid()
+			and not navigation_agent.is_navigation_finished()
+		):
 			next_position = navigation_agent.get_next_path_position()
 
 		var offset := next_position - global_position
 		offset.y = 0.0
 		if offset.length() > 0.35:
 			desired_direction = offset.normalized()
-		elif global_position.distance_to(target.global_position) < 2.0 and attack_timer <= 0.0 and target.has_method("take_damage"):
+		elif (
+			global_position.distance_to(target.global_position) < 2.0
+			and attack_timer <= 0.0
+			and target.has_method("take_damage")
+		):
 			target.take_damage(6)
 			attack_timer = 1.2
 			# Briefly brighten the spirit as it commits to a close-range strike.
@@ -90,7 +100,9 @@ func _physics_process(delta: float) -> void:
 	if desired_direction.length_squared() > 0.001:
 		velocity.x = desired_direction.x * speed + knockback_velocity.x
 		velocity.z = desired_direction.z * speed + knockback_velocity.z
-		rotation.y = lerp_angle(rotation.y, atan2(desired_direction.x, desired_direction.z), delta * 7.0)
+		rotation.y = lerp_angle(
+			rotation.y, atan2(desired_direction.x, desired_direction.z), delta * 7.0
+		)
 	else:
 		velocity.x = knockback_velocity.x
 		velocity.z = knockback_velocity.z
@@ -104,6 +116,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_update_visual_motion(delta)
 
+
 func _update_visual_motion(delta: float) -> void:
 	if not body_visual:
 		return
@@ -113,10 +126,13 @@ func _update_visual_motion(delta: float) -> void:
 	body_visual.rotation.z = -gait * 0.09
 	body_visual.rotation.x = sin(animation_phase * 0.5) * 0.035
 	var glow := 1.0 + absf(sin(animation_phase * 0.8)) * 0.18
-	spirit_light.light_energy = lerpf(spirit_light.light_energy, base_light_energy * glow, delta * 5.0)
+	spirit_light.light_energy = lerpf(
+		spirit_light.light_energy, base_light_energy * glow, delta * 5.0
+	)
 	var flash_color := Color(0.95, 0.98, 1.0)
 	spirit_material.albedo_color = base_color.lerp(flash_color, hit_flash)
 	spirit_material.emission = base_emission.lerp(Color(0.8, 0.95, 1.0), hit_flash)
+
 
 func take_damage(amount: int) -> void:
 	if dead or amount <= 0:
@@ -127,6 +143,7 @@ func take_damage(amount: int) -> void:
 		spirit_light.light_energy = 3.5
 	if hp <= 0:
 		_die()
+
 
 func _die() -> void:
 	if dead:
@@ -142,11 +159,17 @@ func _die() -> void:
 		collision.set_deferred("disabled", true)
 	var tween := create_tween()
 	tween.set_parallel(true)
-	tween.tween_property(body_visual, "scale", Vector3(0.05, 0.05, 0.05), 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	(
+		tween
+		. tween_property(body_visual, "scale", Vector3(0.05, 0.05, 0.05), 0.32)
+		. set_trans(Tween.TRANS_BACK)
+		. set_ease(Tween.EASE_IN)
+	)
 	tween.tween_property(body_visual, "position:y", 0.18, 0.32)
 	tween.tween_property(spirit_material, "albedo_color", Color(0.025, 0.07, 0.065, 0.0), 0.32)
 	tween.tween_property(spirit_light, "light_energy", 0.0, 0.32)
 	tween.chain().tween_callback(queue_free)
+
 
 func apply_knockback(direction: Vector3, strength: float) -> void:
 	if dead:
@@ -155,3 +178,4 @@ func apply_knockback(direction: Vector3, strength: float) -> void:
 	knockback_velocity = horizontal * strength
 	velocity.y = maxf(velocity.y, minf(5.0, strength * 0.22))
 	hit_flash = 1.0
+
