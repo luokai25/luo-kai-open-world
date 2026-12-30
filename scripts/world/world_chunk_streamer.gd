@@ -32,7 +32,7 @@ func _process(delta: float) -> void:
 		_refresh_window()
 	if pending.is_empty():
 		return
-	var coord := pending.pop_front()
+	var coord: Vector2i = pending.pop_front()
 	if not desired.has(coord) or loaded.has(coord):
 		return
 	var chunk: Node3D = world.call("build_stream_chunk", coord, chunk_size)
