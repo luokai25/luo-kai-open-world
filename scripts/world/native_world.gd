@@ -44,7 +44,7 @@ func _build_terrain() -> void:
 	var raw_mesh = ArrayMesh.new(); raw_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays); var st = SurfaceTool.new(); st.create_from(raw_mesh, 0); st.generate_normals(); var mesh = st.commit(); var terrain_mat=ShaderMaterial.new(); terrain_mat.shader=load("res://shaders/terrain_layers.gdshader"); mesh.surface_set_material(0,terrain_mat)
 	var mi = MeshInstance3D.new(); mi.mesh = mesh; add_child(mi)
 	ground_body = StaticBody3D.new(); add_child(ground_body)
-	var shape = ConcavePolygonShape3D.new(); shape.set_faces(mesh.get_faces()); var col = CollisionShape3D.new(); col.shape = shape; ground_body.add_child(col)
+	var shape = ConcavePolygonShape3D.new(); shape.set_faces(mesh.get_faces()); shape.backface_collision = true; var col = CollisionShape3D.new(); col.shape = shape; ground_body.add_child(col)
 
 func _build_terrain3d() -> bool:
 	if not ClassDB.class_exists("Terrain3D"): return false
