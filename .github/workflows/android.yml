@@ -91,8 +91,11 @@ jobs:
           EFFEKSEER_ADDON="$(find /tmp/native/effekseer -type d -path '*/addons/effekseer' -print -quit)"
           test -n "$EFFEKSEER_ADDON"
           cp -a "$EFFEKSEER_ADDON" addons/effekseer
-          test -n "$(find addons/effekseer -type f -name '*android*arm64*.so' -print -quit)"
-          test -n "$(find addons/effekseer -type f -name '*linux*x86_64*.so' -print -quit)"
+          test -f addons/effekseer/bin/android/libeffekseer.arm64.so
+          test -f addons/effekseer/bin/linux/libeffekseer.x86_64.so
+          test -f addons/effekseer/effekseer.gdextension
+          grep -q 'android.arm64' addons/effekseer/effekseer.gdextension
+          grep -q 'linux.x86_64' addons/effekseer/effekseer.gdextension
           cp -a third_party/EffekseerForGodot4/Demo/effects/effect-materials/. assets/effects/effekseer/
           cp -a third_party/EffekseerForGodot4/Demo/effects/samples/. assets/effects/effekseer/
       - name: Configure Android export and signing
