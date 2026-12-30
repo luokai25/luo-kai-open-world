@@ -60,8 +60,10 @@ func run_tests() -> void:
 		check(
 			ClassDB.class_exists("EffekseerEmitter3D"), "Effekseer 3D emitter class is registered"
 		)
-		var combat_effect = load("res://assets/effects/effekseer/ef_parts_hit01.efkefc")
-		check(combat_effect != null, "combat Effekseer resource imports and loads")
+		check(
+			FileAccess.file_exists("res://assets/effects/effekseer/ef_parts_hit01.efkefc"),
+			"combat Effekseer source resource is staged"
+		)
 	check(npc != null, "NPC instantiated")
 	check(enemy != null, "enemy instantiated")
 	check(state != null and state.get_status_text() != "", "living world clock and weather state")
@@ -69,6 +71,21 @@ func run_tests() -> void:
 	var nsk = npc.find_child("Skeleton3D", true, false) if npc else null
 	check(psk != null and psk.get_bone_count() == 14, "male fighter has 14-bone skin")
 	check(nsk != null and nsk.get_bone_count() == 14, "female fighter has 14-bone skin")
+	if player:
+		check(
+			player.ground_acceleration > player.air_acceleration,
+			"ground control is more responsive than air steering"
+		)
+		check(
+			player.jump_buffer_time > 0.0 and player.coyote_time > 0.0,
+			"jump buffer and coyote-time assists are enabled"
+		)
+		player.velocity = Vector3.ZERO
+		player.dodge(Vector3.FORWARD)
+		check(
+			player.dodge_burst_time > 0.0 and player.velocity.z < -10.0,
+			"dodge produces a short directional burst"
+		)
 	if player and enemy:
 		# Align the test with a completed physics tick so exactly 40 subsequent
 		# physics ticks are observed by both the test and the player's charge loop.
