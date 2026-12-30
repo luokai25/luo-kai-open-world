@@ -44,10 +44,9 @@ func run_tests() -> void:
 		var before=enemy.hp
 		player.begin_attack_charge()
 		for frame in range(39): await physics_frame
-		# Keep the stationary target within strike range on the release tick.
-		enemy.global_position=player.global_position+Vector3(0,0,-2)
 		await physics_frame
 		print("COMBAT_DIAG charge_active=",player.charge_active," charge_frames=",player.charge_frames," last_charge_frames=",player.last_charge_frames," enemy_hp=",enemy.hp," player_enemy_valid=",is_instance_valid(player.enemy)," hit_stop=",player.hit_stop_active," time_scale=",Engine.time_scale)
+		check(player.is_on_floor(),"player remains grounded on terrain during charge")
 		check(not player.charge_active and player.last_charge_frames==40,"charged attack releases at exactly 40 physics frames")
 		check(enemy.hp<before-12,"charged sword hit applies powered damage")
 		check(enemy.knockback_velocity.length()>0.0,"charged shockwave applies enemy knockback")
