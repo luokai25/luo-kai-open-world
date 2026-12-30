@@ -11,6 +11,7 @@ var voxel_terrain: Node3D
 var voxel_viewer: Node3D
 var has_native_terrain := false
 var has_voxel_terrain := false
+var has_pbr_terrain_materials := false
 
 
 func _ready() -> void:
@@ -128,6 +129,15 @@ func _build_terrain() -> void:
 	var mesh = st.commit()
 	var terrain_mat = ShaderMaterial.new()
 	terrain_mat.shader = load("res://shaders/terrain_layers.gdshader")
+	for layer in [["grass", "Grass002"], ["soil", "Ground106"], ["rock", "Rock038"]]:
+		var prefix: String = layer[0]
+		var asset: String = layer[1]
+		terrain_mat.set_shader_parameter(
+			prefix + "_texture", load("res://assets/materials/cc0/" + asset + "_albedo_height.png")
+		)
+		terrain_mat.set_shader_parameter(
+			prefix + "_normal", load("res://assets/materials/cc0/" + asset + "_nrm_roughness.png")
+		)
 	mesh.surface_set_material(0, terrain_mat)
 	var mi = MeshInstance3D.new()
 	mi.mesh = mesh
@@ -176,21 +186,37 @@ func _build_terrain3d() -> bool:
 		return false
 	var assets = terrain.get("assets")
 	if assets and ClassDB.class_exists("Terrain3DTextureAsset"):
-		assets.call(
-			"set_texture_asset",
-			0,
-			_make_terrain_asset("Meadow Grass", Color(.12, .20, .09), Color(.34, .39, .20))
-		)
-		assets.call(
-			"set_texture_asset",
-			1,
-			_make_terrain_asset("Forest Soil", Color(.13, .085, .045), Color(.34, .23, .13))
-		)
-		assets.call(
-			"set_texture_asset",
-			2,
-			_make_terrain_asset("Weathered Rock", Color(.20, .21, .20), Color(.48, .46, .40))
-		)
+		var texture_sets = [
+			[
+				"Meadow Grass",
+				"res://assets/materials/cc0/Grass002_albedo_height.png",
+				"res://assets/materials/cc0/Grass002_nrm_roughness.png",
+				0.08
+			],
+			[
+				"Riverbank Soil",
+				"res://assets/materials/cc0/Ground106_albedo_height.png",
+				"res://assets/materials/cc0/Ground106_nrm_roughness.png",
+				0.10
+			],
+			[
+				"Weathered Rock",
+				"res://assets/materials/cc0/Rock038_albedo_height.png",
+				"res://assets/materials/cc0/Rock038_nrm_roughness.png",
+				0.09
+			]
+		]
+		for texture_index in range(texture_sets.size()):
+			var texture_set = texture_sets[texture_index]
+			var texture_asset = _make_terrain_asset(
+				texture_set[0], texture_set[1], texture_set[2], texture_set[3]
+			)
+			if texture_asset == null:
+				push_warning("PBR texture import failed; using the procedural terrain fallback.")
+				terrain.queue_free()
+				return false
+			assets.call("set_texture_asset", texture_index, texture_asset)
+		has_pbr_terrain_materials = true
 	var material = terrain.get("material")
 	if material:
 		material.set("auto_shader_enabled", true)
@@ -203,19 +229,20 @@ func _build_terrain3d() -> bool:
 	return true
 
 
-func _make_terrain_asset(asset_name: String, low: Color, high: Color) -> Resource:
+func _make_terrain_asset(
+	asset_name: String, albedo_path: String, normal_path: String, uv_scale: float
+) -> Resource:
 	var asset = ClassDB.instantiate("Terrain3DTextureAsset")
 	asset.call("set_asset_name", asset_name)
-	var image = Image.create(128, 128, false, Image.FORMAT_RGBA8)
-	for y in range(128):
-		for x in range(128):
-			var n = (
-				sin(float(x) * 0.18 + cos(float(y) * 0.13)) * 0.045 + rng.randf_range(-0.035, 0.035)
-			)
-			var c = low.lerp(high, clampf(0.5 + n * 3.0 + float(x % 13) / 26.0, 0.0, 1.0))
-			image.set_pixel(x, y, Color(c.r, c.g, c.b, 1.0))
-	asset.set("albedo_texture", ImageTexture.create_from_image(image))
-	asset.set("uv_scale", 0.025)
+	var albedo = load(albedo_path) as Texture2D
+	var normal = load(normal_path) as Texture2D
+	if albedo == null or normal == null:
+		push_error("Missing packed PBR texture set: " + asset_name)
+		return null
+	asset.set("albedo_texture", albedo)
+	asset.set("normal_texture", normal)
+	asset.set("uv_scale", uv_scale)
+	asset.set("normal_depth", 0.85)
 	return asset
 
 

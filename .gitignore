@@ -9,3 +9,6 @@ android/build/
 build/
 *.import
 assets/characters/*.glb
+
+# Reproducible CC0 PBR textures generated during Android build
+assets/materials/cc0/*.png

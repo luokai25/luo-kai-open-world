@@ -51,6 +51,8 @@ func run_tests() -> void:
 		not project_settings.contains("[input]"),
 		"Android touch controls are not dependent on keyboard mappings"
 	)
+	var terrain_shader = load("res://shaders/terrain_layers.gdshader") as Shader
+	check(terrain_shader != null, "PBR fallback terrain shader compiles")
 	var player_source = FileAccess.get_file_as_string("res://scripts/player/player_controller.gd")
 	check(
 		not player_source.contains("Input.is_action") and not player_source.contains("InputMap"),
@@ -59,6 +61,23 @@ func run_tests() -> void:
 	var camera_arm = main.get_node_or_null("Player/CameraPivot/CameraSpringArm")
 	check(camera_arm is SpringArm3D, "third-person camera uses a collision-aware spring arm")
 	if world:
+		for texture_path in [
+			"res://assets/materials/cc0/Grass002_albedo_height.png",
+			"res://assets/materials/cc0/Grass002_nrm_roughness.png",
+			"res://assets/materials/cc0/Ground106_albedo_height.png",
+			"res://assets/materials/cc0/Ground106_nrm_roughness.png",
+			"res://assets/materials/cc0/Rock038_albedo_height.png",
+			"res://assets/materials/cc0/Rock038_nrm_roughness.png"
+		]:
+			var packed_texture = load(texture_path) as Texture2D
+			check(
+				packed_texture != null and packed_texture.get_width() == 1024,
+				"1K packed PBR texture imports: " + texture_path.get_file()
+			)
+		check(
+			world.has_pbr_terrain_materials or not world.has_native_terrain,
+			"Terrain3D uses real albedo-height and normal-roughness material sets"
+		)
 		check(
 			absf(world.river_center_x(-45.0) - world.river_center_x(45.0)) > 0.5,
 			"world river follows a natural meandering course"
@@ -118,6 +137,10 @@ func run_tests() -> void:
 	else:
 		print("SKIP Voxel Tools native check: extension not staged in this environment")
 	if require_native:
+		check(
+			world != null and world.has_pbr_terrain_materials,
+			"Terrain3D loaded all three real CC0 PBR material sets"
+		)
 		check(Engine.has_singleton("EffekseerSystem"), "Effekseer runtime singleton is active")
 		check(
 			ClassDB.class_exists("EffekseerEmitter3D"), "Effekseer 3D emitter class is registered"

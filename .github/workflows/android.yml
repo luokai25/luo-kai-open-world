@@ -36,7 +36,7 @@ jobs:
         run: |
           sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
           sudo apt-get update
-          sudo apt-get install -y build-essential scons
+          sudo apt-get install -y build-essential scons python3-pil python3-numpy
       - name: Install Godot 4.6 and export templates
         shell: bash
         run: |
@@ -107,6 +107,8 @@ jobs:
           test -d assets/effects/effekseer/Materials
           test -d assets/effects/effekseer/Meshes
           test -d assets/effects/effekseer/Textures
+      - name: Prepare CC0 PBR terrain texture sets
+        run: python3 tools/prepare_pbr_textures.py
       - name: Configure Android export and signing
         shell: bash
         run: |
