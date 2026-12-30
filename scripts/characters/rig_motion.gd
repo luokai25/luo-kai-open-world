@@ -42,6 +42,8 @@ func set_motion(speed: float, attacking := false, velocity_local := Vector3.ZERO
 		landing_pulse = 1.0
 	grounded = on_ground
 	running = sprinting and speed > 0.42
+	if not motion_loop and motion_time < motion_duration and not attacking:
+		return
 	if attacking:
 		play_motion("sword_slash_horizontal_01", 1.0, 0.42)
 	elif not on_ground:
@@ -64,7 +66,7 @@ func play_motion(motion_name: String, strength := 1.0, duration_override := -1.0
 	if profile.is_empty():
 		push_warning("Unknown motion clip: " + motion_name)
 		return false
-	if active_motion == motion_name and motion_weight > 0.8:
+	if active_motion == motion_name and (motion_loop or motion_time < motion_duration):
 		return true
 	active_motion = motion_name
 	motion_profile = profile
