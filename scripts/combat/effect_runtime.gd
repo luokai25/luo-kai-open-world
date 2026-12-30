@@ -1,4 +1,5 @@
 extends RefCounted
+class_name EffekseerRuntime
 ## Thin bridge to the official EffekseerForGodot4 runtime, with a safe fallback when the extension is absent.
 static func spawn(parent: Node, effect_path: String, at: Vector3, tint: Color = Color.WHITE, speed: float = 1.0) -> Node:
 	if not ClassDB.class_exists("EffekseerEmitter3D"): return null
