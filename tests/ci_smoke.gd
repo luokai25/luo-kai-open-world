@@ -24,10 +24,13 @@ func run_tests() -> void:
 	check(psk!=null and psk.get_bone_count()==14,"male fighter has 14-bone skin")
 	check(nsk!=null and nsk.get_bone_count()==14,"female fighter has 14-bone skin")
 	if player and enemy:
+		enemy.set_physics_process(false)
+		player.enemy=enemy
 		enemy.global_position=player.global_position+Vector3(0,0,-2)
 		var before=enemy.hp
 		player.begin_attack_charge()
 		for frame in range(40): await physics_frame
+		print("COMBAT_DIAG charge_active=",player.charge_active," charge_frames=",player.charge_frames," last_charge_frames=",player.last_charge_frames," enemy_hp=",enemy.hp," player_enemy_valid=",is_instance_valid(player.enemy)," hit_stop=",player.hit_stop_active," time_scale=",Engine.time_scale)
 		check(not player.charge_active and player.last_charge_frames==40,"charged attack releases at exactly 40 physics frames")
 		check(enemy.hp<before-12,"charged sword hit applies powered damage")
 		check(enemy.knockback_velocity.length()>0.0,"charged shockwave applies enemy knockback")
