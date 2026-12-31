@@ -182,38 +182,54 @@ func _build_terrain() -> void:
 	if await _build_terrain3d():
 		await TERRAIN_COLLISION_BUILDER.build(self, Callable(self, "height_at"), SIZE)
 		return
+	var vertex_count := RES + 1
 	var vertices := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
-	for z in range(RES + 1):
-		for x in range(RES + 1):
-			var wx = (float(x) / RES - 0.5) * SIZE
-			var wz = (float(z) / RES - 0.5) * SIZE
-			vertices.append(Vector3(wx, height_at(wx, wz), wz))
-			uvs.append(Vector2(float(x) / RES * 8.0, float(z) / RES * 8.0))
-		if z % 8 == 0:
+	var height_data := PackedFloat32Array()
+	vertices.resize(vertex_count * vertex_count)
+	uvs.resize(vertex_count * vertex_count)
+	height_data.resize(vertex_count * vertex_count)
+	for z in range(vertex_count):
+		for x in range(vertex_count):
+			var wx := (float(x) / RES - 0.5) * SIZE
+			var wz := (float(z) / RES - 0.5) * SIZE
+			var index := z * vertex_count + x
+			var height := height_at(wx, wz)
+			vertices[index] = Vector3(wx, height, wz)
+			uvs[index] = Vector2(float(x) / RES * 8.0, float(z) / RES * 8.0)
+			height_data[index] = height
+		if z % 16 == 0:
 			await get_tree().process_frame
+	print("WORLD_BOOT_STAGE procedural_mesh_vertices_ready")
 	for z in range(RES):
 		for x in range(RES):
-			var a = z * (RES + 1) + x
-			var b = a + 1
-			var c = a + RES + 1
-			var d = c + 1
-			indices.append_array(PackedInt32Array([a, c, b, b, c, d]))
-		if z % 8 == 0:
+			var a := z * vertex_count + x
+			var b := a + 1
+			var c := a + vertex_count
+			var d := c + 1
+			indices.append(a)
+			indices.append(c)
+			indices.append(b)
+			indices.append(b)
+			indices.append(c)
+			indices.append(d)
+		if z % 16 == 0:
 			await get_tree().process_frame
-	var arrays = []
+	print("WORLD_BOOT_STAGE procedural_mesh_indices_ready")
+	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = indices
-	var raw_mesh = ArrayMesh.new()
+	var raw_mesh := ArrayMesh.new()
 	raw_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var st = SurfaceTool.new()
-	st.create_from(raw_mesh, 0)
-	st.generate_normals()
-	var mesh = st.commit()
-	var terrain_mat = ShaderMaterial.new()
+	var surface_tool := SurfaceTool.new()
+	surface_tool.create_from(raw_mesh, 0)
+	surface_tool.generate_normals()
+	var mesh := surface_tool.commit()
+	print("WORLD_BOOT_STAGE procedural_mesh_surface_ready")
+	var terrain_mat := ShaderMaterial.new()
 	terrain_mat.shader = load("res://shaders/terrain_layers.gdshader")
 	for layer in [["grass", "Grass002"], ["soil", "Ground106"], ["rock", "Rock038"]]:
 		var prefix: String = layer[0]
@@ -225,17 +241,29 @@ func _build_terrain() -> void:
 			prefix + "_normal", load("res://assets/materials/cc0/" + asset + "_nrm_roughness.png")
 		)
 	mesh.surface_set_material(0, terrain_mat)
-	var mi = MeshInstance3D.new()
-	mi.mesh = mesh
-	add_child(mi)
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.mesh = mesh
+	add_child(mesh_instance)
+
+	# A HeightMapShape3D represents the same regular grid as the rendered terrain.
+	# It avoids the expensive mesh.get_faces() + ConcavePolygonShape3D conversion,
+	# which can stall ARM Android startup for minutes on a 128x128 terrain.
+	var cell_size := SIZE / float(RES)
+	var collision_heights := PackedFloat32Array()
+	collision_heights.resize(height_data.size())
+	for i in range(height_data.size()):
+		collision_heights[i] = height_data[i] / cell_size
+	var height_shape := HeightMapShape3D.new()
+	height_shape.map_width = vertex_count
+	height_shape.map_depth = vertex_count
+	height_shape.map_data = collision_heights
 	ground_body = StaticBody3D.new()
 	add_child(ground_body)
-	var shape = ConcavePolygonShape3D.new()
-	shape.set_faces(mesh.get_faces())
-	shape.backface_collision = true
-	var col = CollisionShape3D.new()
-	col.shape = shape
-	ground_body.add_child(col)
+	var collision_shape := CollisionShape3D.new()
+	collision_shape.shape = height_shape
+	collision_shape.scale = Vector3.ONE * cell_size
+	ground_body.add_child(collision_shape)
+	print("WORLD_BOOT_STAGE collision_heightmap_ready")
 
 
 func _build_terrain3d() -> bool:
