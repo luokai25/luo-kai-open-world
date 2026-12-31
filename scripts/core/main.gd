@@ -102,8 +102,8 @@ func _build_environment() -> void:
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.045
 	sun.shadow_normal_bias = 1.6
-	sun.directional_shadow_max_distance = 68.0
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 48.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.light_angular_distance = 0.7
 	add_child(sun)
 	world_state = preload("res://scripts/world/living_world_state.gd").new()
