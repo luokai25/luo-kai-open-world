@@ -50,8 +50,17 @@ if ! timeout 300 bash -c '
 fi
 # Android 15 displays a one-time immersive-mode confirmation over the
 # first launch. Dismiss it before taking screenshots or sending gameplay input.
-adb shell input tap 1465 500
+# The system immersive-mode prompt is centered near the lower-right of
+# the dialog, not at the gameplay action-button coordinates.
+adb shell input tap 1240 530
 sleep 2
+adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
+adb exec-out screencap -p > "$DIAG/post-immersive-dismiss.png"
+if adb shell cat /sdcard/window.xml 2>/dev/null | grep -Fq "Viewing full screen"; then
+  echo "Android immersive-mode confirmation was not dismissed." >&2
+  cp "$DIAG/post-immersive-dismiss.png" "$DIAG/immersive-prompt-stuck.png"
+  exit 1
+fi
 
 # ActivityTaskManager's "Displayed" event only means the Android Activity exists.
 # Wait for the game's own readiness marker, emitted after terrain collision is
