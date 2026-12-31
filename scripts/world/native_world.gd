@@ -236,6 +236,12 @@ func _build_terrain() -> void:
 
 
 func _build_terrain3d() -> bool:
+	# Native Terrain3D heightmap import can stall headless CI drivers. The
+	# smoke suite validates extension registration separately and exercises the
+	# deterministic procedural terrain/collision path instead.
+	if OS.get_environment("LUO_HEADLESS_SMOKE") == "1":
+		print("WORLD_BOOT_STAGE terrain=procedural_headless_smoke")
+		return false
 	if not ClassDB.class_exists("Terrain3D"):
 		return false
 	var terrain = ClassDB.instantiate("Terrain3D") as Node3D
