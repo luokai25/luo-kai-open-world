@@ -57,6 +57,7 @@ func run_tests() -> void:
 				push_error("WORLD_BOOT_TIMEOUT elapsed_ms=" + str(Time.get_ticks_msec() - boot_started_ms))
 				break
 			await process_frame
+		check(world.terrain_ready, "playable terrain and collision become ready before optional world dressing")
 		check(world.initial_build_complete, "world boot is staged across frames and completes")
 	check(player != null, "player instantiated")
 	check(world != null, "authored Spirit Valley world instantiated")
