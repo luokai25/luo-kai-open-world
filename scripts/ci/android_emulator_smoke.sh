@@ -7,7 +7,11 @@ DIAG="build/android/emulator-diagnostics"
 
 test -s "$APK"
 mkdir -p "$DIAG"
-adb wait-for-device
+if ! timeout 180 adb wait-for-device; then
+  echo "ADB device did not become available within 180 seconds." >&2
+  adb devices -l > "$DIAG/adb-devices-timeout.txt" 2>&1 || true
+  exit 1
+fi
 timeout 180 bash -c 'until adb shell service check package | grep -q found; do sleep 2; done'
 timeout 180 bash -c 'until adb shell service check activity | grep -q found; do sleep 2; done'
 
