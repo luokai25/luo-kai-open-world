@@ -110,17 +110,6 @@ def build(asset: str) -> None:
                 else Image.new("L", color.size, 255)
             )
             roughness = read_map(archive, asset, "Roughness").convert("L")
-        color = read_map(archive, asset, "Color")
-        displacement = read_map(archive, asset, "Displacement").convert("L")
-        normal = read_map(archive, asset, "NormalGL")
-        ao_name = f"{asset}_1K-JPG_AmbientOcclusion.jpg"
-        ao = (
-            Image.open(io.BytesIO(archive.read(ao_name))).convert("L")
-            if ao_name in archive.namelist()
-            else Image.new("L", color.size, 255)
-        )
-        roughness = read_map(archive, asset, "Roughness").convert("L")
-
     source_size = color.size
     if any(image.size != source_size for image in (displacement, normal, ao, roughness)):
         raise RuntimeError(f"Inconsistent source channel dimensions for {asset}")
