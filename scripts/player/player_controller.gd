@@ -43,10 +43,12 @@ var grounded_last_frame := false
 var physics_tick := 0
 var gameplay_trace: RefCounted
 var last_traced_move := Vector2(999.0, 999.0)
+var spawn_point := Vector3.ZERO
 
 
 func _ready() -> void:
 	add_to_group("player")
+	spawn_point = global_position
 	gameplay_trace = preload("res://scripts/diagnostics/gameplay_trace.gd").new()
 	gameplay_trace.begin(20261230, "Godot-" + Engine.get_version_info().string)
 	floor_snap_length = 0.42
@@ -357,6 +359,26 @@ func take_damage(amount: int) -> void:
 		rig_motion.play_motion("hit_light_front_01", 0.85, 0.38)
 	if hud:
 		hud.toast("Hit taken • HP %d" % hp)
+	if hp <= 0:
+		_respawn()
+
+
+func _respawn() -> void:
+	hp = 100
+	stamina = 100.0
+	charge_active = false
+	charge_frames = 0
+	velocity = Vector3.ZERO
+	global_position = spawn_point
+	reset_physics_interpolation()
+	if hud:
+		hud.toast("You fell • Back at Old Hearth")
+
+
+func collect_qi_stone() -> void:
+	inventory.append("Qi Stone")
+	if hud:
+		hud.toast("Qi Stone found • You have %d" % inventory.count("Qi Stone"))
 
 
 func _unhandled_input(event: InputEvent) -> void:

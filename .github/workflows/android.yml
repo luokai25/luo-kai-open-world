@@ -166,6 +166,7 @@ jobs:
           godot --headless --editor --path . --import
           test -d .godot/imported
       - name: Validate landscape, native dependencies and gameplay systems
+        timeout-minutes: 15
         run: |
           set -euo pipefail
           godot --headless --path . --script tests/landscape_config.gd

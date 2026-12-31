@@ -102,14 +102,14 @@ func run_tests() -> void:
 	check(motion_catalog.get_profile("not_a_real_motion").is_empty(), "unknown motion names fail safely")
 
 	# Skill 1: fixed-step simulation is independent from presentation interpolation.
-	var project_text := FileAccess.get_file_as_string("res://project.godot")
-	check(project_text.contains("physics/common/physics_ticks_per_second=60"), "simulation uses a fixed 60 Hz physics tick")
-	check(project_text.contains("physics/common/physics_interpolation=true"), "rendered transforms interpolate between fixed physics ticks")
+	check(int(ProjectSettings.get_setting("physics/common/physics_ticks_per_second")) == 60, "simulation uses a fixed 60 Hz physics tick")
+	check(bool(ProjectSettings.get_setting("physics/common/physics_interpolation")), "rendered transforms interpolate between fixed physics ticks")
 
 	# Skill 2: the performance monitor reports a rolling distribution, not one lucky frame.
 	var profiler_hud = main.get_node_or_null("GameHUD")
 	if profiler_hud:
-		profiler_hud.frame_time_samples = [10.0, 12.0, 20.0, 40.0]
+		var samples: Array[float] = [10.0, 12.0, 20.0, 40.0]
+		profiler_hud.frame_time_samples = samples
 		check(is_equal_approx(profiler_hud._frame_percentile(0.50), 20.0), "runtime profiler reports median frame time")
 		check(is_equal_approx(profiler_hud._frame_percentile(0.95), 40.0), "runtime profiler reports p95 frame time")
 
@@ -523,5 +523,17 @@ func run_tests() -> void:
 		npc.interact(player)
 		npc.interact(player)
 		check(npc.completed, "NPC request completes and rewards player")
+	if player:
+		var spirit = preload("res://scripts/enemies/spirit_enemy.gd").new()
+		spirit.position = player.global_position + Vector3(0, 0, -1.1)
+		main.add_child(spirit)
+		damage_gate.clear()
+		player.hp = 100
+		for frame in range(30):
+			await physics_frame
+		check(player.hp < 100, "a spirit in close range damages the player")
+		spirit.free()
+		player.take_damage(1000)
+		check(player.hp == 100, "a fallen player respawns with full health")
 	print("CI_SMOKE_FAILURES=", failures)
 	quit(1 if failures > 0 else 0)

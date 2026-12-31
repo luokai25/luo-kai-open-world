@@ -60,14 +60,14 @@ func interact(player: Node) -> void:
 		accepted = true
 		_say(
 			(
-				"The Spirit River crossing is broken. Gather 3 Qi Stones and return; "
+				"The Spirit River crossing is broken. Defeat the Forest Spirit, gather 3 Qi Stones and return; "
 				+ "the shrine road must be reopened."
 			)
 		)
 		return
 	var count = player.inventory.count("Qi Stone")
 	if count < 3:
-		_say("Bring me %d more Qi Stones. Search the mossy shrine and old roots." % (3 - count))
+		_say("Bring me %d more Qi Stones. Defeat the Forest Spirit to claim them." % (3 - count))
 		return
 	for i in range(3):
 		player.inventory.erase("Qi Stone")

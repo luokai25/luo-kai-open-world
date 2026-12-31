@@ -25,6 +25,7 @@ var quality_button: Button
 var quality_level := 1
 var performance_visible := false
 var frame_time_samples: Array[float] = []
+var qi_ready_ms := 0
 
 
 func _ready() -> void:
@@ -251,6 +252,9 @@ func _build_toast() -> void:
 	root.add_child(panel)
 	toast_label = _label("", 12, SILVER, true)
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	toast_label.custom_minimum_size.x = 332
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	panel.add_child(toast_label)
 	toast_label.set_meta("panel", panel)
 
@@ -350,7 +354,7 @@ func _process(delta: float) -> void:
 		vitals_text.text = "LV 01   ·   BODY %02d" % player.body_power
 		_set_bar(hp_fill, float(player.hp) / 100.0)
 		_set_bar(stamina_fill, float(player.stamina) / 100.0)
-		_set_bar(qi_fill, float(player.qi % 100) / 100.0)
+		_set_bar(qi_fill, 1.0 if player.qi > 0 and player.qi % 100 == 0 else float(player.qi % 100) / 100.0)
 	if toast_timer > 0.0:
 		toast_timer = maxf(0.0, toast_timer - delta)
 		if toast_timer <= 0.0 and toast_label:
@@ -430,6 +434,7 @@ func toast(value: String) -> void:
 
 func dialogue(value: String) -> void:
 	toast("ELDER SHEN  ·  " + value)
+	toast_timer = 6.0
 
 
 func _attack_down() -> void:
@@ -469,5 +474,9 @@ func _interact() -> void:
 
 func _cultivate() -> void:
 	if is_instance_valid(player):
-		player.qi = mini(100, player.qi + 10)
+		if Time.get_ticks_msec() < qi_ready_ms:
+			toast("Meridians recovering")
+			return
+		qi_ready_ms = Time.get_ticks_msec() + 3000
+		player.qi += 10
 		toast("QI GATHERED  +10")
