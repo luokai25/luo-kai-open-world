@@ -24,6 +24,7 @@ var pause_overlay: ColorRect
 var quality_button: Button
 var quality_level := 1
 var performance_visible := false
+var frame_time_samples: Array[float] = []
 
 
 func _ready() -> void:
@@ -329,6 +330,9 @@ func bind(p: Node, n: Node) -> void:
 
 
 func _process(delta: float) -> void:
+	frame_time_samples.append(delta * 1000.0)
+	if frame_time_samples.size() > 180:
+		frame_time_samples.pop_front()
 	refresh_timer -= delta
 	if refresh_timer <= 0.0 and is_instance_valid(player):
 		refresh_timer = 0.18
@@ -361,6 +365,8 @@ func _process(delta: float) -> void:
 func _update_performance() -> void:
 	var fps := int(Performance.get_monitor(Performance.TIME_FPS))
 	var frame_ms := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	var median_ms := _frame_percentile(0.50)
+	var p95_ms := _frame_percentile(0.95)
 	var physics_ms := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 	var draw_calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	var objects := int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
@@ -370,13 +376,22 @@ func _update_performance() -> void:
 		chunks = world.chunk_streamer.call("get_loaded_chunk_count")
 	performance_label.text = (
 		(
-			"FPS  %d    FRAME  %.1f ms\n"
+			"FPS  %d    FRAME  %.1f ms (P50 %.1f / P95 %.1f)\n"
 			+ "PHYSICS  %.1f ms    DRAWS  %d\n"
 			+ "OBJECTS  %d    MEMORY  %.0f MB\n"
 			+ "ACTIVE WORLD CHUNKS  %d"
 		)
-		% [fps, frame_ms, physics_ms, draw_calls, objects, memory_mb, chunks]
+		% [fps, frame_ms, median_ms, p95_ms, physics_ms, draw_calls, objects, memory_mb, chunks]
 	)
+
+
+func _frame_percentile(percentile: float) -> float:
+	if frame_time_samples.is_empty():
+		return 0.0
+	var ordered := frame_time_samples.duplicate()
+	ordered.sort()
+	var index := clampi(roundi((ordered.size() - 1) * percentile), 0, ordered.size() - 1)
+	return ordered[index]
 
 
 func _toggle_performance() -> void:
