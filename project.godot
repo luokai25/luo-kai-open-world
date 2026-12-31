@@ -26,6 +26,7 @@ common/max_physics_steps_per_frame=8
 enabled=PackedStringArray("res://addons/effekseer/plugin.cfg")
 
 [rendering]
+limits/opengl/max_lights_per_object=4
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.24, 0.29, 0.32, 1)
