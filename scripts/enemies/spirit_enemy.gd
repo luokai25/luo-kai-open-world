@@ -16,7 +16,7 @@ var hit_flash := 0.0
 var dead := false
 var body_visual: MeshInstance3D
 var spirit_material: StandardMaterial3D
-var spirit_light: OmniLight3D
+var glow_energy := 1.4
 var base_light_energy := 1.4
 var base_color := Color(0.15, 0.48, 0.43)
 var base_emission := Color(0.04, 0.35, 0.27)
@@ -46,12 +46,7 @@ func _ready() -> void:
 	body_visual.material_override = spirit_material
 	add_child(body_visual)
 
-	spirit_light = OmniLight3D.new()
-	spirit_light.position.y = 1.2
-	spirit_light.light_color = Color(0.12, 0.9, 0.64)
-	spirit_light.light_energy = base_light_energy
-	spirit_light.omni_range = 5.0
-	add_child(spirit_light)
+	spirit_material.emission_energy_multiplier = base_light_energy
 
 	navigation_agent = NavigationAgent3D.new()
 	navigation_agent.path_desired_distance = 0.8
@@ -98,7 +93,7 @@ func _physics_process(delta: float) -> void:
 			target.take_damage(6)
 			attack_timer = 1.2
 			# Briefly brighten the spirit as it commits to a close-range strike.
-			spirit_light.light_energy = 3.0
+			glow_energy = 3.0
 
 	if desired_direction.length_squared() > 0.001:
 		velocity.x = desired_direction.x * speed + knockback_velocity.x
@@ -129,9 +124,8 @@ func _update_visual_motion(delta: float) -> void:
 	body_visual.rotation.z = -gait * 0.09
 	body_visual.rotation.x = sin(animation_phase * 0.5) * 0.035
 	var glow := 1.0 + absf(sin(animation_phase * 0.8)) * 0.18
-	spirit_light.light_energy = lerpf(
-		spirit_light.light_energy, base_light_energy * glow, delta * 5.0
-	)
+	glow_energy = lerpf(glow_energy, base_light_energy * glow, delta * 5.0)
+	spirit_material.emission_energy_multiplier = glow_energy
 	var flash_color := Color(0.95, 0.98, 1.0)
 	spirit_material.albedo_color = base_color.lerp(flash_color, hit_flash)
 	spirit_material.emission = base_emission.lerp(Color(0.8, 0.95, 1.0), hit_flash)
@@ -142,8 +136,8 @@ func take_damage(amount: int) -> void:
 		return
 	hp -= amount
 	hit_flash = 1.0
-	if spirit_light:
-		spirit_light.light_energy = 3.5
+	glow_energy = 3.5
+	spirit_material.emission_energy_multiplier = glow_energy
 	if hp <= 0:
 		_die()
 
@@ -170,7 +164,7 @@ func _die() -> void:
 	)
 	tween.tween_property(body_visual, "position:y", 0.18, 0.32)
 	tween.tween_property(spirit_material, "albedo_color", Color(0.025, 0.07, 0.065, 0.0), 0.32)
-	tween.tween_property(spirit_light, "light_energy", 0.0, 0.32)
+	tween.tween_property(spirit_material, "emission_energy_multiplier", 0.0, 0.32)
 	tween.chain().tween_callback(queue_free)
 
 
