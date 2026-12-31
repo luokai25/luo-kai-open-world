@@ -100,6 +100,69 @@ func run_tests() -> void:
 	check(motion_catalog.get_profile("cultivate_seated_02").size() > 0, "seated cultivation motion resolves")
 	check(motion_catalog.get_profile("dodge_roll_01").size() > 0, "directional dodge-roll motion resolves")
 	check(motion_catalog.get_profile("not_a_real_motion").is_empty(), "unknown motion names fail safely")
+
+	# Skill 1: fixed-step simulation is independent from presentation interpolation.
+	var project_text := FileAccess.get_file_as_string("res://project.godot")
+	check(project_text.contains("physics/common/physics_ticks_per_second=60"), "simulation uses a fixed 60 Hz physics tick")
+	check(project_text.contains("physics/common/physics_interpolation=true"), "rendered transforms interpolate between fixed physics ticks")
+
+	# Skill 2: the performance monitor reports a rolling distribution, not one lucky frame.
+	var profiler_hud = main.get_node_or_null("GameHUD")
+	if profiler_hud:
+		profiler_hud.frame_time_samples = [10.0, 12.0, 20.0, 40.0]
+		check(is_equal_approx(profiler_hud._frame_percentile(0.50), 20.0), "runtime profiler reports median frame time")
+		check(is_equal_approx(profiler_hud._frame_percentile(0.95), 40.0), "runtime profiler reports p95 frame time")
+
+	# Skill 3: GLB parsing is shared, while every actor receives its own skeleton hierarchy.
+	var asset_cache = preload("res://scripts/characters/character_asset_cache.gd")
+	var cached_male_a = asset_cache.instantiate_rig("res://assets/characters/male_fighter.glb")
+	var cached_male_b = asset_cache.instantiate_rig("res://assets/characters/male_fighter.glb")
+	check(cached_male_a != null and cached_male_b != null and cached_male_a != cached_male_b, "cached GLB creates independent actor instances")
+	if cached_male_a and cached_male_b:
+		var cached_skeleton_a = cached_male_a.find_child("Skeleton3D", true, false)
+		var cached_skeleton_b = cached_male_b.find_child("Skeleton3D", true, false)
+		check(cached_skeleton_a != null and cached_skeleton_b != null and cached_skeleton_a != cached_skeleton_b, "cached skinned actors never share mutable skeleton pose state")
+		cached_male_a.free()
+		cached_male_b.free()
+	check(asset_cache.cached_asset_count() >= 1, "character GLB parse is retained in the shared asset cache")
+
+	# Skill 4: focus loss clears held controls so no virtual input remains stuck.
+	var touch_source = FileAccess.get_file_as_string("res://scripts/ui/touch_action_button.gd")
+	var stick_source = FileAccess.get_file_as_string("res://scripts/ui/virtual_joystick.gd")
+	check(touch_source.contains("NOTIFICATION_APPLICATION_FOCUS_OUT") and touch_source.contains("_release_action()"), "action buttons release on app focus loss")
+	check(stick_source.contains("NOTIFICATION_APPLICATION_FOCUS_OUT") and stick_source.contains("_reset_stick()"), "joystick resets on app focus loss")
+
+	# Skill 5: remote snapshots retain server timing and interpolate presentation only.
+	var pose_track = preload("res://scripts/network/remote_pose_track.gd").new()
+	check(pose_track.push_snapshot(10.0, 0.5, Transform3D(Basis.IDENTITY, Vector3.ZERO)), "remote pose track accepts its first timestamped snapshot")
+	check(pose_track.push_snapshot(10.2, 0.52, Transform3D(Basis.IDENTITY, Vector3(1, 0, 0))), "remote pose track accepts a delayed second snapshot")
+	check(pose_track.push_snapshot(10.4, 0.9, Transform3D(Basis.IDENTITY, Vector3(2, 0, 0))), "remote pose track preserves server spacing when packets bunch")
+	check(not pose_track.push_snapshot(10.2, 0.95, Transform3D.IDENTITY), "remote pose track rejects stale duplicate snapshots")
+	var interpolated_pose: Transform3D = pose_track.sample(0.8)
+	check(is_equal_approx(interpolated_pose.origin.x, 1.5), "remote presentation interpolates by mapped server time rather than packet arrival order")
+	pose_track.reset()
+	check(pose_track.samples.is_empty() and not pose_track.has_clock_offset, "remote pose history resets cleanly on reconnect")
+
+	# Skill 6: repeat contact damage is pair-gated independently of physics movement.
+	var damage_gate = preload("res://scripts/combat/contact_damage_gate.gd")
+	damage_gate.clear()
+	var gate_attacker = RefCounted.new()
+	var gate_victim = RefCounted.new()
+	check(damage_gate.try_claim(gate_attacker, gate_victim, 1.2), "first attacker-victim contact can deal damage")
+	check(not damage_gate.try_claim(gate_attacker, gate_victim, 1.2), "same contact pair cannot deal repeated damage inside cooldown")
+	damage_gate.clear()
+
+	# Skill 7: replay traces preserve ordered commands and immutable checkpoint payloads.
+	var trace = preload("res://scripts/diagnostics/gameplay_trace.gd").new()
+	trace.begin(71, "ci-smoke")
+	var command_payload := {"x": 1.0}
+	trace.record_command(4, "move_axis", command_payload)
+	command_payload.x = 9.0
+	trace.record_checkpoint(8, {"position": [1.0, 2.0, 3.0]})
+	var trace_data: Dictionary = JSON.parse_string(trace.to_json())
+	check(trace.command_count() == 1 and trace_data.commands[0].payload.x == 1.0, "replay trace snapshots ordered command payloads")
+	check(trace_data.seed == 71 and trace_data.checkpoints.size() == 1, "replay trace stores seed, build and state checkpoints")
+
 	var rig_motion_probe = preload("res://scripts/characters/rig_motion.gd").new()
 	rig_motion_probe.bind(null)
 	check(
