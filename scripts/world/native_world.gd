@@ -37,7 +37,7 @@ func _ready() -> void:
 	chunk_streamer.set_script(preload("res://scripts/world/world_chunk_streamer.gd"))
 	chunk_streamer.call("configure", self)
 	add_child(chunk_streamer)
-	_build_terrain()
+	await _build_terrain()
 	await get_tree().process_frame
 	_build_river()
 	await get_tree().process_frame
@@ -176,8 +176,8 @@ func _make_ground_texture(kind: int) -> Texture2D:
 
 
 func _build_terrain() -> void:
-	if _build_terrain3d():
-		TERRAIN_COLLISION_BUILDER.build(self, Callable(self, "height_at"), SIZE)
+	if await _build_terrain3d():
+		await TERRAIN_COLLISION_BUILDER.build(self, Callable(self, "height_at"), SIZE)
 		return
 	var vertices := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -188,6 +188,8 @@ func _build_terrain() -> void:
 			var wz = (float(z) / RES - 0.5) * SIZE
 			vertices.append(Vector3(wx, height_at(wx, wz), wz))
 			uvs.append(Vector2(float(x) / RES * 8.0, float(z) / RES * 8.0))
+		if z % 8 == 0:
+			await get_tree().process_frame
 	for z in range(RES):
 		for x in range(RES):
 			var a = z * (RES + 1) + x
@@ -195,6 +197,8 @@ func _build_terrain() -> void:
 			var c = a + RES + 1
 			var d = c + 1
 			indices.append_array(PackedInt32Array([a, c, b, b, c, d]))
+		if z % 8 == 0:
+			await get_tree().process_frame
 	var arrays = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -255,6 +259,8 @@ func _build_terrain3d() -> bool:
 			var wz = float(z) - half_resolution
 			var normalized = clampf((height_at(wx, wz) + 20.0) / 40.0, 0.0, 1.0)
 			height_image.set_pixel(x, z, Color(normalized, 0, 0, 1))
+		if z % 8 == 0:
+			await get_tree().process_frame
 	var data = terrain.get("data")
 	if data == null:
 		terrain.queue_free()
