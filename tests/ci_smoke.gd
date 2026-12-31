@@ -177,6 +177,9 @@ func run_tests() -> void:
 		"procedural rig motion safely handles a missing character skeleton"
 	)
 	rig_motion_probe.free()
+	check(player_source.contains("dodge_invulnerability_time") and player_source.contains("dodge_invulnerability_time = 0.24"), "successful dodge grants a short, timed invulnerability window")
+	check(player_source.contains("stamina < 18.0") and player_source.contains("stamina - 18.0"), "dodge requires and consumes stamina")
+	check(player_source.contains("amount <= 0 or hp <= 0 or dodge_invulnerability_time > 0.0"), "damage intake rejects invalid hits and dodge-window hits")
 	var player_source = FileAccess.get_file_as_string("res://scripts/player/player_controller.gd")
 	check(
 		not player_source.contains("Input.is_action") and not player_source.contains("InputMap"),
