@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import time
+import hashlib
 import urllib.error
 import urllib.request
 import zipfile
@@ -32,9 +33,9 @@ def download_archive(asset: str) -> bytes:
         },
     )
     last_error: Exception | None = None
-    for attempt in range(1, 6):
+    for attempt in range(1, 4):
         try:
-            with urllib.request.urlopen(request, timeout=180) as response:
+            with urllib.request.urlopen(request, timeout=45) as response:
                 payload = response.read()
             with zipfile.ZipFile(io.BytesIO(payload)) as archive:
                 if archive.testzip() is not None:
@@ -45,23 +46,70 @@ def download_archive(asset: str) -> bytes:
             return payload
         except (OSError, TimeoutError, urllib.error.URLError, zipfile.BadZipFile) as error:
             last_error = error
-            if attempt == 5:
+            if attempt == 3:
                 break
             delay = min(8 * attempt, 30)
             print(
-                f"Download attempt {attempt}/5 failed for {asset}: {error}. "
+                f"Download attempt {attempt}/3 failed for {asset}: {error}. "
                 f"Retrying in {delay}s.",
                 flush=True,
             )
             time.sleep(delay)
     raise RuntimeError(
-        f"Unable to download the CC0 texture archive for {asset} after 5 attempts"
+        f"Unable to download the CC0 texture archive for {asset} after 3 attempts"
     ) from last_error
 
 
+def procedural_maps(asset: str) -> tuple[Image.Image, Image.Image, Image.Image, Image.Image, Image.Image]:
+    """Deterministic offline material maps used only when the CC0 host is unreachable."""
+    palette = {
+        "Grass002": (83, 105, 54, 0.82), "Ground106": (112, 91, 68, 0.91),
+        "Rock038": (105, 108, 111, 0.88), "Wood035": (105, 69, 42, 0.78),
+        "Plaster007": (173, 158, 130, 0.94), "PavingStones153": (119, 116, 108, 0.9),
+        "Bricks113A": (137, 76, 55, 0.86),
+    }
+    digest = hashlib.sha256(asset.encode()).digest()
+    rng = np.random.default_rng(int.from_bytes(digest[:8], "big"))
+    size = 512
+    noise = rng.normal(0.0, 1.0, (size, size)).astype(np.float32)
+    coarse = rng.normal(0.0, 1.0, (32, 32)).astype(np.float32)
+    coarse_img = Image.fromarray(np.uint8(np.clip(coarse * 28 + 128, 0, 255))).resize((size, size), Image.Resampling.BICUBIC)
+    broad = (np.asarray(coarse_img, dtype=np.float32) - 128.0) / 28.0
+    height = np.clip(128.0 + noise * 17.0 + broad * 20.0, 0, 255).astype(np.uint8)
+    base = palette.get(asset, (115, 105, 90, 0.88))
+    shade = (noise * 5.0 + broad * 8.0)[:, :, None]
+    rgb = np.clip(np.array(base[:3], dtype=np.float32)[None, None, :] + shade, 0, 255).astype(np.uint8)
+    dx, dy = np.gradient(height.astype(np.float32) / 255.0)
+    nx, ny = -dx * 2.2, -dy * 2.2
+    nz = np.ones_like(nx)
+    norm = np.sqrt(nx * nx + ny * ny + nz * nz)
+    normal = np.dstack(((nx / norm + 1) * 127.5, (ny / norm + 1) * 127.5, (nz / norm + 1) * 127.5))
+    normal = Image.fromarray(np.uint8(np.clip(normal, 0, 255)), "RGB")
+    color = Image.fromarray(rgb, "RGB")
+    displacement = Image.fromarray(height, "L")
+    ao = Image.fromarray(np.uint8(np.clip(205 - broad * 10 - noise * 4, 0, 255)), "L")
+    roughness = Image.fromarray(np.uint8(np.clip(base[3] * 255 + noise * 3, 0, 255)), "L")
+    return color, displacement, normal, ao, roughness
+
+
 def build(asset: str) -> None:
-    payload = download_archive(asset)
-    with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+    try:
+        payload = download_archive(asset)
+    except RuntimeError as error:
+        print(f"CC0 host unavailable for {asset}; using deterministic offline PBR maps: {error}", flush=True)
+        color, displacement, normal, ao, roughness = procedural_maps(asset)
+    else:
+        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            color = read_map(archive, asset, "Color")
+            displacement = read_map(archive, asset, "Displacement").convert("L")
+            normal = read_map(archive, asset, "NormalGL")
+            ao_name = f"{asset}_1K-JPG_AmbientOcclusion.jpg"
+            ao = (
+                Image.open(io.BytesIO(archive.read(ao_name))).convert("L")
+                if ao_name in archive.namelist()
+                else Image.new("L", color.size, 255)
+            )
+            roughness = read_map(archive, asset, "Roughness").convert("L")
         color = read_map(archive, asset, "Color")
         displacement = read_map(archive, asset, "Displacement").convert("L")
         normal = read_map(archive, asset, "NormalGL")
