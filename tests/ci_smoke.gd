@@ -45,7 +45,9 @@ func run_tests() -> void:
 	var enemy = main.get_node_or_null("ForestSpirit")
 	var state = main.get_node_or_null("WorldState")
 	if world:
-		for frame in range(60):
+		# Terrain height baking and collision mesh creation now yield in batches.
+		# Allow the full staged world bootstrap to finish before testing gameplay.
+		for frame in range(300):
 			if world.initial_build_complete:
 				break
 			await process_frame
@@ -346,6 +348,13 @@ func run_tests() -> void:
 			"jump buffer and coyote-time assists are enabled"
 		)
 		var saved_position = player.global_position
+		# Wait for the completed terrain collider to settle the character before
+		# teleport/movement/combat assertions; this avoids testing during bootstrap.
+		for frame in range(120):
+			if player.is_on_floor():
+				break
+			await physics_frame
+		check(player.is_on_floor(), "player settles onto completed terrain before gameplay tests")
 		player.global_position = Vector3(40.0, 40.0, 40.0)
 		player.velocity = Vector3.ZERO
 		player.move_touch = Vector2(0.0, 1.0)
@@ -368,6 +377,11 @@ func run_tests() -> void:
 		player.velocity = Vector3.ZERO
 		player.global_position = saved_position
 		player.velocity = Vector3.ZERO
+		for frame in range(30):
+			await physics_frame
+			if player.is_on_floor():
+				break
+		check(player.is_on_floor(), "player regains terrain contact after movement test")
 		player.dodge(Vector3.FORWARD)
 		check(
 			player.dodge_burst_time > 0.0 and player.velocity.z < -10.0,
