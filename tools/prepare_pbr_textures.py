@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import io
+import time
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -20,11 +22,45 @@ def read_map(archive: zipfile.ZipFile, asset: str, channel: str) -> Image.Image:
     return Image.open(io.BytesIO(archive.read(name))).convert("RGB")
 
 
-def build(asset: str) -> None:
+def download_archive(asset: str) -> bytes:
     url = f"https://ambientcg.com/get?file={asset}_1K-JPG.zip"
-    request = urllib.request.Request(url, headers={"User-Agent": "LuoOpenWorld-PBRBuilder/1.0"})
-    with urllib.request.urlopen(request, timeout=90) as response:
-        payload = response.read()
+    request = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "LuoOpenWorld-PBRBuilder/1.1",
+            "Accept": "application/zip,application/octet-stream,*/*",
+        },
+    )
+    last_error: Exception | None = None
+    for attempt in range(1, 6):
+        try:
+            with urllib.request.urlopen(request, timeout=180) as response:
+                payload = response.read()
+            with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+                if archive.testzip() is not None:
+                    raise zipfile.BadZipFile("Downloaded archive failed CRC validation")
+                required = f"{asset}_1K-JPG_Color.jpg"
+                if required not in archive.namelist():
+                    raise zipfile.BadZipFile(f"Archive is missing {required}")
+            return payload
+        except (OSError, TimeoutError, urllib.error.URLError, zipfile.BadZipFile) as error:
+            last_error = error
+            if attempt == 5:
+                break
+            delay = min(8 * attempt, 30)
+            print(
+                f"Download attempt {attempt}/5 failed for {asset}: {error}. "
+                f"Retrying in {delay}s.",
+                flush=True,
+            )
+            time.sleep(delay)
+    raise RuntimeError(
+        f"Unable to download the CC0 texture archive for {asset} after 5 attempts"
+    ) from last_error
+
+
+def build(asset: str) -> None:
+    payload = download_archive(asset)
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
         color = read_map(archive, asset, "Color")
         displacement = read_map(archive, asset, "Displacement").convert("L")
