@@ -40,10 +40,15 @@ var dodge_burst_time := 0.0
 var last_move_direction := Vector3(0.0, 0.0, -1.0)
 var local_move_velocity := Vector3.ZERO
 var grounded_last_frame := false
+var physics_tick := 0
+var gameplay_trace: RefCounted
+var last_traced_move := Vector2(999.0, 999.0)
 
 
 func _ready() -> void:
 	add_to_group("player")
+	gameplay_trace = preload("res://scripts/diagnostics/gameplay_trace.gd").new()
+	gameplay_trace.begin(1, "1.6.1")
 	floor_snap_length = 0.42
 	floor_constant_speed = true
 	floor_block_on_wall = true
@@ -75,16 +80,11 @@ func _ready() -> void:
 
 
 func _load_rigged(path: String) -> Node3D:
-	var doc = GLTFDocument.new()
-	var state = GLTFState.new()
-	var err = doc.append_from_file(path, state)
-	if err != OK:
-		push_error("Unable to load rigged character: " + path)
-		return Node3D.new()
-	return doc.generate_scene(state)
+	return preload("res://scripts/characters/character_asset_cache.gd").instantiate_rig(path)
 
 
 func _physics_process(delta: float) -> void:
+	physics_tick += 1
 	attack_cd = maxf(0, attack_cd - delta)
 	dodge_cd = maxf(0, dodge_cd - delta)
 	if charge_active:
@@ -92,6 +92,9 @@ func _physics_process(delta: float) -> void:
 		if charge_frames >= FULL_CHARGE_FRAMES:
 			release_attack(true)
 	var input := move_touch.limit_length(1.0)
+	if input.distance_squared_to(last_traced_move) > 0.0004:
+		gameplay_trace.record_command(physics_tick, "move_axis", {"x": input.x, "y": input.y})
+		last_traced_move = input
 	var basis := camera.global_basis if is_instance_valid(camera) else global_basis
 	var forward := -basis.z
 	forward.y = 0.0
@@ -156,6 +159,12 @@ func _physics_process(delta: float) -> void:
 		)
 	move_and_slide()
 	grounded_last_frame = is_on_floor()
+	if physics_tick % 120 == 0:
+		gameplay_trace.record_checkpoint(physics_tick, {"position": [global_position.x, global_position.y, global_position.z], "velocity": [velocity.x, velocity.y, velocity.z], "hp": hp, "qi": qi, "grounded": is_on_floor()})
+
+
+func get_replay_trace_json() -> String:
+	return gameplay_trace.to_json() if gameplay_trace else "{}"
 
 
 func _effect_parent() -> Node:
@@ -193,6 +202,7 @@ func begin_attack_charge() -> void:
 		return
 	charge_active = true
 	charge_frames = 0
+	gameplay_trace.record_command(physics_tick, "charge_begin")
 	if rig_motion and rig_motion.has_method("play_motion"):
 		rig_motion.play_motion("sword_heavy_charge_01", 1.0, 0.72)
 	if hud:
@@ -210,6 +220,7 @@ func release_attack(force_charged := false) -> void:
 	var charged = force_charged or charge_frames >= FULL_CHARGE_FRAMES
 	var frames = charge_frames
 	last_charge_frames = frames
+	gameplay_trace.record_command(physics_tick, "charge_release", {"frames": frames, "charged": charged})
 	charge_active = false
 	charge_frames = 0
 	_perform_attack(charged, frames)
@@ -310,12 +321,14 @@ func _run_hit_stop() -> void:
 
 func request_jump() -> void:
 	jump_touch_requested = true
+	gameplay_trace.record_command(physics_tick, "jump_press")
 
 
 func dodge(dir: Vector3) -> void:
 	if dodge_cd > 0.0:
 		return
 	dodge_cd = 0.78
+	gameplay_trace.record_command(physics_tick, "dodge", {"x": dir.x, "y": dir.y, "z": dir.z})
 	dodge_burst_time = 0.18
 	var direction := dir if dir.length() > 0.1 else last_move_direction
 	var burst := direction.normalized() * 12.5
@@ -338,6 +351,7 @@ func dodge(dir: Vector3) -> void:
 
 func take_damage(amount: int) -> void:
 	hp = maxi(0, hp - amount)
+	gameplay_trace.record_command(physics_tick, "damage_received", {"amount": amount, "hp": hp})
 	if rig_motion and rig_motion.has_method("play_motion"):
 		rig_motion.play_motion("hit_light_front_01", 0.85, 0.38)
 	if hud:
