@@ -13,16 +13,13 @@ func _ready() -> void:
 	world = preload("res://scripts/world/native_world.gd").new()
 	world.name = "LivingWorld"
 	add_child(world)
-	# Do not let the CharacterBody3D simulate before the asynchronous terrain
-	# import and its deterministic collision surface are ready. Otherwise the
-	# player can fall through the not-yet-created world during initial loading.
-	while not world.initial_build_complete:
-		await get_tree().process_frame
+	# Construct gameplay nodes immediately so the scene tree is complete while
+	# terrain generation runs. Physics stays disabled until collision is ready.
 	player = preload("res://scripts/player/player_controller.gd").new()
 	player.name = "Player"
-	# Spawn above the finished terrain and let the capsule settle naturally.
 	player.position = Vector3(0, world.height_at(0, 5) + 1.6, 5)
 	add_child(player)
+	player.set_physics_process(false)
 	var camera_rig = preload("res://scripts/player/third_person_camera.gd").new()
 	camera_rig.name = "ThirdPersonCameraRig"
 	add_child(camera_rig)
@@ -49,6 +46,12 @@ func _ready() -> void:
 	player.hud = hud
 	player.npc = npc
 	player.enemy = enemy
+	# Wait only after the full scene graph is assembled. This prevents the
+	# character from falling before collision exists without hiding gameplay
+	# nodes from scene-level observers and startup diagnostics.
+	while not world.initial_build_complete:
+		await get_tree().process_frame
+	player.set_physics_process(true)
 
 
 func _build_environment() -> void:
