@@ -44,8 +44,38 @@ if ! timeout 300 bash -c '
   grep -E 'Godot|com.luokai.openworld|SceneShader|ERROR|FATAL|ANR' "$DIAG/startup-timeout-logcat.txt" | tail -n 250 || true
   exit 1
 fi
-sleep 5
-adb exec-out screencap -p > "$DIAG/scene-before-input.png"
+# Android 15 displays a one-time immersive-mode confirmation over the
+# first launch. Dismiss it before taking screenshots or sending gameplay input.
+adb shell input tap 1465 500
+sleep 2
+
+# ActivityTaskManager's "Displayed" event only means the Android Activity exists.
+# Wait for the game's own readiness marker, emitted after terrain collision is
+# built and player physics is enabled, before treating this as a gameplay launch.
+if ! timeout 300 bash -c '
+  for attempt in $(seq 1 150); do
+    if adb logcat -d | grep -Fq "GAMEPLAY_READY player_physics_enabled=true"; then
+      exit 0
+    fi
+    if adb logcat -d -s AndroidRuntime:E | grep -Fq "Process: com.luokai.openworld"; then
+      echo "Godot Android activity crashed before gameplay became ready." >&2
+      exit 2
+    fi
+    sleep 2
+  done
+  exit 1
+'; then
+  echo "Game world did not reach GAMEPLAY_READY within 300 seconds." >&2
+  adb logcat -d -v threadtime > "$DIAG/startup-timeout-logcat.txt" || true
+  adb shell dumpsys activity activities > "$DIAG/startup-timeout-activities.txt" 2>&1 || true
+  adb shell dumpsys meminfo "$PACKAGE" > "$DIAG/startup-timeout-meminfo.txt" 2>&1 || true
+  adb exec-out screencap -p > "$DIAG/startup-timeout-screen.png" || true
+  grep -E 'Godot|com.luokai.openworld|SceneShader|ERROR|FATAL|ANR|GAMEPLAY_READY' "$DIAG/startup-timeout-logcat.txt" | tail -n 300 || true
+  exit 1
+fi
+adb exec-out screencap -p > "$DIAG/scene-ready.png"
+test -s "$DIAG/scene-ready.png"
+echo "ANDROID_EMULATOR_GAMEPLAY_READY_PASS"
 
 # Real Android touch events exercise the landscape joystick and action HUD.
 adb shell input swipe 113 967 113 900 1400
@@ -55,6 +85,8 @@ adb shell input tap 1742 918
 adb shell input tap 1741 1015
 adb shell input swipe 1844 1004 1844 1004 1200
 sleep 8
+adb exec-out screencap -p > "$DIAG/gameplay-after-input.png"
+test -s "$DIAG/gameplay-after-input.png"
 
 PID="$(adb shell pidof "$PACKAGE" | tr -d '\r')"
 if [[ -z "$PID" ]]; then
@@ -82,10 +114,15 @@ if grep -F "$PACKAGE" "$DIAG/last-anr.txt"; then
   echo "Android reported an ANR for the game package" >&2
   exit 1
 fi
+if grep -E 'Unable to parse character rig|Character rig did not import as a PackedScene' "$DIAG/game-process-logcat.txt"; then
+  echo "A required fighter rig failed to load in the exported APK." >&2
+  exit 1
+fi
+if grep -E 'Fragment shader active uniforms exceed|MaterialUniforms.*exceeds GL_MAX_UNIFORM_BLOCK_SIZE' "$DIAG/game-process-logcat.txt"; then
+  echo "A GLES3 shader exceeded the emulator's advertised uniform limits." >&2
+  exit 1
+fi
 
-adb exec-out screencap -p > "$DIAG/launch-screen.png"
-test -s "$DIAG/launch-screen.png"
-test -s "$DIAG/scene-before-input.png"
 echo "ANDROID_EMULATOR_INSTALL_LAUNCH_PASS"
 echo "ANDROID_EMULATOR_GAMEPLAY_TOUCH_SEQUENCE_PASS"
 echo "ANDROID_EMULATOR_PROCESS_SURVIVED_AFTER_INPUT"
