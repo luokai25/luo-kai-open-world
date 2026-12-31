@@ -89,3 +89,8 @@ func _draw() -> void:
 		8,
 		Color(0.78, 0.84, 0.90, 0.74 * alpha)
 	)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_release_action()
