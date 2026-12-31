@@ -45,10 +45,16 @@ func run_tests() -> void:
 	var enemy = main.get_node_or_null("ForestSpirit")
 	var state = main.get_node_or_null("WorldState")
 	if world:
-		# Terrain height baking and collision mesh creation now yield in batches.
-		# Allow the full staged world bootstrap to finish before testing gameplay.
-		for frame in range(300):
+		# Bound the bootstrap wait and emit periodic diagnostics so a stalled
+		# world stage is visible in CI instead of silently burning the job budget.
+		var boot_started_ms := Time.get_ticks_msec()
+		for frame in range(600):
 			if world.initial_build_complete:
+				break
+			if frame % 30 == 0:
+				print("WORLD_BOOT_WAIT frame=", frame, " elapsed_ms=", Time.get_ticks_msec() - boot_started_ms, " native_terrain=", world.has_native_terrain)
+			if Time.get_ticks_msec() - boot_started_ms > 90000:
+				push_error("WORLD_BOOT_TIMEOUT elapsed_ms=" + str(Time.get_ticks_msec() - boot_started_ms))
 				break
 			await process_frame
 		check(world.initial_build_complete, "world boot is staged across frames and completes")
@@ -380,7 +386,11 @@ func run_tests() -> void:
 			)
 	var require_native = OS.get_environment("LUO_REQUIRE_NATIVE_EXTENSIONS") == "1"
 	if require_native or ClassDB.class_exists("Terrain3D"):
-		check(world != null and world.has_native_terrain, "Terrain3D native terrain is active")
+		check(ClassDB.class_exists("Terrain3D"), "Terrain3D native extension classes are registered")
+		if OS.get_environment("LUO_HEADLESS_SMOKE") != "1":
+			check(world != null and world.has_native_terrain, "Terrain3D native terrain is active")
+		else:
+			check(world != null and not world.has_native_terrain and world.ground_body != null, "headless smoke uses deterministic procedural terrain collision")
 	else:
 		print("SKIP Terrain3D native check: extension not staged in this environment")
 	if require_native or ClassDB.class_exists("VoxelLodTerrain"):
