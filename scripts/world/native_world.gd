@@ -702,13 +702,9 @@ func _build_village() -> void:
 		lantern_glass.emission = Color(1.0, .30, .07)
 		lantern_glass.emission_energy_multiplier = 2.0
 		_visual_box(lamp, Vector3(0, 2.83, 0), Vector3(.32, .48, .32), lantern_glass)
-		var light = OmniLight3D.new()
-		light.position.y = 2.83
-		light.light_color = Color(1.0, .57, .29)
-		light.light_energy = 0.72
-		light.omni_range = 8.5
-		light.shadow_enabled = false
-		lamp.add_child(light)
+		# Emissive lantern glass provides the warm source cue without adding
+		# another per-object GLES3 light uniform set on mobile.
+		lantern_glass.emission_energy_multiplier = 2.6
 		await get_tree().process_frame
 
 
