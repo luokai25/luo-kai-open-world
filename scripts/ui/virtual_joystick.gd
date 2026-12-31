@@ -78,3 +78,8 @@ func _draw() -> void:
 	draw_arc(knob, 22.0, -2.8, -0.6, 24, Color(1, 1, 1, 0.20 * opacity), 1.0, true)
 	if not active:
 		draw_circle(center, 3.0, Color(0.92, 0.95, 0.98, 0.22 * opacity))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_reset_stick()
