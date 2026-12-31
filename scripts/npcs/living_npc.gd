@@ -8,10 +8,9 @@ var rig_motion: Node
 
 
 func _ready() -> void:
-	var doc = GLTFDocument.new()
-	var state = GLTFState.new()
-	var err = doc.append_from_file("res://assets/characters/female_fighter.glb", state)
-	var model = doc.generate_scene(state) if err == OK else Node3D.new()
+	var model = preload("res://scripts/characters/character_asset_cache.gd").instantiate_rig("res://assets/characters/female_fighter.glb")
+	if model == null:
+		model = Node3D.new()
 	model.name = "FemaleCultivatorRig"
 	add_child(model)
 	var sk = model.find_child("Skeleton3D", true, false) as Skeleton3D
