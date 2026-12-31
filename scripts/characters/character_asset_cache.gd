@@ -22,6 +22,7 @@ static func instantiate_rig(path: String) -> Node3D:
 		push_error("GLB did not generate a Node3D scene: " + path)
 		return null
 	var packed := PackedScene.new()
+	_assign_scene_ownership(source, source)
 	var pack_error := packed.pack(source)
 	if pack_error != OK:
 		source.free()
@@ -31,6 +32,12 @@ static func instantiate_rig(path: String) -> Node3D:
 	var instance := packed.instantiate() as Node3D
 	source.free()
 	return instance
+
+
+static func _assign_scene_ownership(node: Node, scene_root: Node) -> void:
+	for child in node.get_children():
+		child.owner = scene_root
+		_assign_scene_ownership(child, scene_root)
 
 
 static func cached_asset_count() -> int:
