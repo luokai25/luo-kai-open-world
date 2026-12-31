@@ -115,10 +115,6 @@ jobs:
           set -euo pipefail
           mkdir -p "$HOME/.config/godot" build/android
           keytool -genkeypair -noprompt -keystore /tmp/luo-debug.keystore -alias androiddebugkey -storepass android -keypass android -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keysize 2048 -validity 10000
-          : "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" 
-          : "${{ secrets.ANDROID_KEY_ALIAS }}"
-          : "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}"
-          : "${{ secrets.ANDROID_KEY_PASSWORD }}"
           if [ -z "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ] || [ -z "${{ secrets.ANDROID_KEY_ALIAS }}" ] || [ -z "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" ] || [ -z "${{ secrets.ANDROID_KEY_PASSWORD }}" ]; then
             echo "A persistent Android release keystore is required. Configure ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS, ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_PASSWORD; refusing to sign with an ephemeral key." >&2
             exit 1
@@ -145,7 +141,11 @@ jobs:
           key_password = os.environ['RELEASE_KEY_PASS']
           version_code = int(os.environ['ANDROID_VERSION_CODE'])
           version_name = os.environ['ANDROID_VERSION_NAME']
-          s = re.sub(r'^version/code=.*
+          s = re.sub(r'^version/code=.*$', 'version/code=' + str(version_code), s, flags=re.M)
+          s = re.sub(r'^version/name=.*$', 'version/name="' + version_name + '"', s, flags=re.M)
+          s = re.sub(r'^keystore/release_user=.*$', 'keystore/release_user="' + alias + '"', s, flags=re.M)
+          s = re.sub(r'^keystore/release_password=.*$', 'keystore/release_password="' + key_password + '"', s, flags=re.M)
+          open(p, 'w').write(s)
           PY
         env:
           RELEASE_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
