@@ -49,9 +49,10 @@ func _ready() -> void:
 	# Wait only after the full scene graph is assembled. This prevents the
 	# character from falling before collision exists without hiding gameplay
 	# nodes from scene-level observers and startup diagnostics.
-	while not world.initial_build_complete:
+	while not world.terrain_ready:
 		await get_tree().process_frame
 	player.set_physics_process(true)
+	print("GAMEPLAY_READY player_physics_enabled=true")
 
 
 func _build_environment() -> void:
