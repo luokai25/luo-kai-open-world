@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+const ContactDamageGate = preload("res://scripts/combat/contact_damage_gate.gd")
+
 ## Mobile-friendly spirit combatant with readable locomotion and impact feedback.
 ## Knockback is integrated into the CharacterBody3D physics velocity.
 var hp := 45
@@ -91,6 +93,7 @@ func _physics_process(delta: float) -> void:
 			global_position.distance_to(target.global_position) < 2.0
 			and attack_timer <= 0.0
 			and target.has_method("take_damage")
+			and ContactDamageGate.try_claim(self, target, 1.2)
 		):
 			target.take_damage(6)
 			attack_timer = 1.2
