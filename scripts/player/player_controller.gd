@@ -37,6 +37,7 @@ var previous_time_scale := 1.0
 var jump_buffer := 0.0
 var coyote_timer := 0.0
 var dodge_burst_time := 0.0
+var dodge_invulnerability_time := 0.0
 var last_move_direction := Vector3(0.0, 0.0, -1.0)
 var local_move_velocity := Vector3.ZERO
 var grounded_last_frame := false
@@ -89,6 +90,7 @@ func _physics_process(delta: float) -> void:
 	physics_tick += 1
 	attack_cd = maxf(0, attack_cd - delta)
 	dodge_cd = maxf(0, dodge_cd - delta)
+	dodge_invulnerability_time = maxf(0.0, dodge_invulnerability_time - delta)
 	if charge_active:
 		charge_frames += 1
 		if charge_frames >= FULL_CHARGE_FRAMES:
@@ -328,9 +330,11 @@ func request_jump() -> void:
 
 
 func dodge(dir: Vector3) -> void:
-	if dodge_cd > 0.0:
+	if dodge_cd > 0.0 or stamina < 18.0:
 		return
+	stamina = maxf(0.0, stamina - 18.0)
 	dodge_cd = 0.78
+	dodge_invulnerability_time = 0.24
 	gameplay_trace.record_command(physics_tick, "dodge", {"x": dir.x, "y": dir.y, "z": dir.z})
 	dodge_burst_time = 0.18
 	var direction := dir if dir.length() > 0.1 else last_move_direction
@@ -353,6 +357,8 @@ func dodge(dir: Vector3) -> void:
 
 
 func take_damage(amount: int) -> void:
+	if amount <= 0 or hp <= 0 or dodge_invulnerability_time > 0.0:
+		return
 	hp = maxi(0, hp - amount)
 	gameplay_trace.record_command(physics_tick, "damage_received", {"amount": amount, "hp": hp})
 	if rig_motion and rig_motion.has_method("play_motion"):
@@ -368,6 +374,10 @@ func _respawn() -> void:
 	stamina = 100.0
 	charge_active = false
 	charge_frames = 0
+	dodge_invulnerability_time = 0.0
+	dodge_burst_time = 0.0
+	jump_buffer = 0.0
+	coyote_timer = 0.0
 	velocity = Vector3.ZERO
 	global_position = spawn_point
 	reset_physics_interpolation()
