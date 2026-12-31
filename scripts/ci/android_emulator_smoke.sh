@@ -114,6 +114,10 @@ if grep -F "$PACKAGE" "$DIAG/last-anr.txt"; then
   echo "Android reported an ANR for the game package" >&2
   exit 1
 fi
+if ! grep -Fq 'usesVulkan(): true' "$DIAG/game-process-logcat.txt"; then
+  echo "Godot did not select the Vulkan Mobile renderer on Android." >&2
+  exit 1
+fi
 if grep -E 'Unable to parse character rig|Character rig did not import as a PackedScene' "$DIAG/game-process-logcat.txt"; then
   echo "A required fighter rig failed to load in the exported APK." >&2
   exit 1
