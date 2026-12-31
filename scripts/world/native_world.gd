@@ -239,9 +239,14 @@ func _build_terrain() -> void:
 
 
 func _build_terrain3d() -> bool:
-	# Native Terrain3D heightmap import can stall headless CI drivers. The
-	# smoke suite validates extension registration separately and exercises the
-	# deterministic procedural terrain/collision path instead.
+	# Terrain3D's generated GLES3 material shader can exceed the 16 KiB uniform
+	# block and fragment-uniform limits exposed by Android compatibility drivers.
+	# Keep the native extension staged and validated, but use the deterministic
+	# procedural mesh/collision path on Android until the mobile shader path is
+	# proven on the target GPU. This avoids a black or partially rendered world.
+	if OS.get_name() == "Android":
+		print("WORLD_BOOT_STAGE terrain=procedural_android_compatibility")
+		return false
 	if OS.get_environment("LUO_HEADLESS_SMOKE") == "1":
 		print("WORLD_BOOT_STAGE terrain=procedural_headless_smoke")
 		return false
