@@ -11,6 +11,8 @@ static func build(parent: Node3D, height_source: Callable, world_size: float) ->
 			var wx := (float(x) / GRID - 0.5) * world_size
 			var wz := (float(z) / GRID - 0.5) * world_size
 			vertices.append(Vector3(wx, height_source.call(wx, wz), wz))
+		if z % 8 == 0:
+			await parent.get_tree().process_frame
 	for z in range(GRID):
 		for x in range(GRID):
 			var a := z * (GRID + 1) + x
