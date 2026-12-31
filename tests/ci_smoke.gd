@@ -122,6 +122,7 @@ func run_tests() -> void:
 		var cached_skeleton_a = cached_male_a.find_child("Skeleton3D", true, false)
 		var cached_skeleton_b = cached_male_b.find_child("Skeleton3D", true, false)
 		check(cached_skeleton_a != null and cached_skeleton_b != null and cached_skeleton_a != cached_skeleton_b, "cached skinned actors never share mutable skeleton pose state")
+		check(cached_skeleton_a != null and cached_skeleton_a.get_bone_count() >= 13 and cached_skeleton_b != null and cached_skeleton_b.get_bone_count() >= 13, "cached PackedScene retains the complete articulated GLB hierarchy")
 		cached_male_a.free()
 		cached_male_b.free()
 	check(asset_cache.cached_asset_count() >= 1, "character GLB parse is retained in the shared asset cache")
@@ -184,6 +185,14 @@ func run_tests() -> void:
 	check(
 		valley_sun is DirectionalLight3D and valley_sun.shadow_enabled,
 		"valley directional sunlight casts real-time shadows"
+	)
+	check(
+		main.find_children("*", "OmniLight3D", true, false).is_empty(),
+		"mobile scene avoids per-object point-light shader uniform pressure"
+	)
+	check(
+		valley_sun is DirectionalLight3D and valley_sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL,
+		"mobile sun uses one shadow cascade instead of multi-split shadow uniforms"
 	)
 	var camera_arm = main.get_node_or_null("ThirdPersonCameraRig/CameraPivot/CameraSpringArm")
 	check(
