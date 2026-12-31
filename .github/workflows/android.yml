@@ -205,6 +205,17 @@ jobs:
         with:
           name: LuoKaiOpenWorld-Android-Release
           path: build/android
+      - name: Enable KVM acceleration for Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -e /dev/kvm ]]; then
+            sudo chmod 666 /dev/kvm
+            test -r /dev/kvm && test -w /dev/kvm
+            ls -l /dev/kvm
+          else
+            echo "::warning::KVM device is unavailable; emulator will use software CPU emulation."
+          fi
       - name: Boot API 35 emulator and exercise ARM64 gameplay via ABI translation
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -213,8 +224,8 @@ jobs:
           arch: x86_64
           profile: pixel_2
           emulator-boot-timeout: 1800
-          cores: 2
-          ram-size: 2048M
+          cores: 4
+          ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: bash scripts/ci/android_emulator_smoke.sh
