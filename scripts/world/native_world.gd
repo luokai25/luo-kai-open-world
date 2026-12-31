@@ -1,7 +1,7 @@
 extends Node3D
 ## Authored Spirit Valley landscape with terrain layers, village, paths, river and foliage.
 const SIZE := 160.0
-const RES := 192
+const RES := 128
 const TERRAIN_COLLISION_BUILDER = preload("res://scripts/world/terrain_collision_builder.gd")
 var terrain_noise := FastNoiseLite.new()
 var detail_noise := FastNoiseLite.new()
@@ -19,6 +19,7 @@ var player_camera: Camera3D
 var player_node: Node3D
 var chunk_builder = preload("res://scripts/world/world_chunk_builder.gd").new()
 var quality_level := 1
+var terrain_ready := false
 var initial_build_complete := false
 
 
@@ -38,6 +39,8 @@ func _ready() -> void:
 	chunk_streamer.call("configure", self)
 	add_child(chunk_streamer)
 	await _build_terrain()
+	terrain_ready = true
+	print("WORLD_BOOT_STAGE terrain_ready=true")
 	await get_tree().process_frame
 	_build_river()
 	await get_tree().process_frame
