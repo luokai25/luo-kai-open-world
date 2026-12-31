@@ -216,18 +216,18 @@ jobs:
           else
             echo "::warning::KVM device is unavailable; emulator will use software CPU emulation."
           fi
-      - name: Boot API 35 emulator with host GPU and exercise ARM64 gameplay via ABI translation
+      - name: Boot API 34 emulator and exercise ARM64 gameplay via Vulkan software compatibility
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 1800
+          emulator-boot-timeout: 300
           cores: 4
           ram-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -gpu host -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: bash scripts/ci/android_emulator_smoke.sh
       - name: Upload Android emulator runtime diagnostics
         if: always()
