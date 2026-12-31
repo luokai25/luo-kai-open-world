@@ -48,7 +48,7 @@ var last_traced_move := Vector2(999.0, 999.0)
 func _ready() -> void:
 	add_to_group("player")
 	gameplay_trace = preload("res://scripts/diagnostics/gameplay_trace.gd").new()
-	gameplay_trace.begin(1, "1.6.1")
+	gameplay_trace.begin(20261230, "Godot-" + Engine.get_version_info().string)
 	floor_snap_length = 0.42
 	floor_constant_speed = true
 	floor_block_on_wall = true
@@ -231,10 +231,11 @@ func attack() -> void:
 	_perform_attack(false, 0)
 
 
-func _perform_attack(charged: bool, _held_frames: int) -> void:
+func _perform_attack(charged: bool, held_frames: int) -> void:
 	if attack_cd > 0:
 		return
 	attack_cd = .72 if charged else .52
+	gameplay_trace.record_command(physics_tick, "attack", {"charged": charged, "held_frames": held_frames})
 	if rig_motion:
 		if rig_motion.has_method("play_motion"):
 			rig_motion.play_motion("sword_heavy_release_01" if charged else "sword_slash_horizontal_01", 1.0, 0.48)
