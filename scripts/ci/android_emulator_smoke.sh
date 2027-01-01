@@ -78,7 +78,11 @@ if ! timeout 300 bash -c '
       echo "Godot Android activity crashed before gameplay became ready." >&2
       exit 2
     fi
-    if ! adb shell pidof "$PACKAGE" | tr -d '\\r' | grep -q '[0-9]'; then
+    # Android's pidof can transiently return an empty result while a newly
+    # launched native Godot process is still alive. Confirm the package via
+    # the process table instead; the timeout diagnostics capture the real
+    # failure if the activity remains alive but gameplay never becomes ready.
+    if ! adb shell ps -A | grep -Fq "$PACKAGE"; then
       echo "Game process exited before gameplay became ready." >&2
       exit 3
     fi
