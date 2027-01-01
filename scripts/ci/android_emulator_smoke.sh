@@ -36,7 +36,7 @@ if ! timeout 300 bash -c '
       echo "Godot Android activity crashed during startup." >&2
       exit 2
     fi
-    if adb logcat -d -s godot:E,VkRenderer:E | grep -Fq 'Condition "!_start_success" is true'; then
+    if adb logcat -d -s godot:E,VkRenderer:E | grep -Fq "Condition \"!_start_success\" is true"; then
       echo "Godot Vulkan renderer failed during engine startup." >&2
       exit 3
     fi
@@ -82,7 +82,7 @@ if ! timeout 300 bash -c '
       echo "Game process exited before gameplay became ready." >&2
       exit 3
     fi
-    if adb logcat -d -s godot:E,VkRenderer:E | grep -Fq 'Condition "!_start_success" is true'; then
+    if adb logcat -d -s godot:E,VkRenderer:E | grep -Fq "Condition \"!_start_success\" is true"; then
       echo "Godot Vulkan renderer failed before gameplay became ready." >&2
       exit 4
     fi
