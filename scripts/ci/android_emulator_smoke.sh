@@ -36,6 +36,10 @@ if ! timeout 300 bash -c '
       echo "Godot Android activity crashed during startup." >&2
       exit 2
     fi
+    if adb logcat -d -s godot:E,VkRenderer:E | grep -Fq 'Condition "!_start_success" is true'; then
+      echo "Godot Vulkan renderer failed during engine startup." >&2
+      exit 3
+    fi
     sleep 3
   done
   exit 1
@@ -73,6 +77,14 @@ if ! timeout 300 bash -c '
     if adb logcat -d -s AndroidRuntime:E | grep -Fq "Process: com.luokai.openworld"; then
       echo "Godot Android activity crashed before gameplay became ready." >&2
       exit 2
+    fi
+    if ! adb shell pidof "$PACKAGE" | tr -d '\\r' | grep -q '[0-9]'; then
+      echo "Game process exited before gameplay became ready." >&2
+      exit 3
+    fi
+    if adb logcat -d -s godot:E,VkRenderer:E | grep -Fq 'Condition "!_start_success" is true'; then
+      echo "Godot Vulkan renderer failed before gameplay became ready." >&2
+      exit 4
     fi
     sleep 2
   done
